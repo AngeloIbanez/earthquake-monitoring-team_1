@@ -1,0 +1,82 @@
+% ======================================================================
+% SECTION 01: EXECUTIVE SUMMARY
+% ======================================================================
+\section{Executive Summary}
+\noindent\textbf{GitHub Repository:} \url{https://github.com/AngeloIbanez/earthquake-monitoring-team_1} (Delivery Tag: \texttt{v1.0-workshop4})\\[0.12cm]
+
+Across the four-workshop engineering lifecycle of the \emph{Natural Hazard Monitoring Systems} project, Team~1 has progressively designed, containerized, and validated an automated seismic telemetry platform integrating four heterogeneous feeds from three international agencies: the United States Geological Survey (USGS) FDSN archival catalog and real-time GeoJSON streams~\cite{usgs_fdsn,usgs_rt}, the Euro-Mediterranean Seismological Centre (EMSC) FDSN Seismic Portal~\cite{emsc_fdsn}, and the Global Disaster Alert and Coordination System (GDACS) RSS disaster alert feed~\cite{gdacs}. Workshop~\#1 established the functional user requirements, geophysical data quality rules, and relational data model. Workshop~\#2 containerized the Bronze raw landing zone and Silver cleansing pipeline under Apache Airflow and PostgreSQL~16~\cite{docker_docs,airflow_docs,postgres_docs}. Workshop~\#3 resolved multi-agency ingestion defects, introduced SHA-256 revision hashing and 1-to-1 nearest-neighbor cross-source event reconciliation, and added a local-mode Apache Spark (\texttt{PySpark}) Gold layer~\cite{armbrust2021lakehouse,pyspark_docs}.
+
+Workshop~\#4 completes the architecture by closing the orchestration loop between Silver and Gold and delivering the presentation tier: \textbf{two strictly decoupled, audience-segregated Plotly Dash web applications}~\cite{dash_docs,plotly_docs} running inside Docker Compose on ports \texttt{:8050} and \texttt{:8051}. Fig.~\ref{fig:w4_architecture} illustrates the complete end-to-end system topology.
+
+\begin{figure*}[!t]
+\centering
+\resizebox{0.99\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.55cm and 0.95cm,
+    box/.style={rectangle, draw=black, thick, rounded corners=3pt, minimum width=2.65cm, minimum height=0.95cm, align=center, font=\footnotesize\sffamily, fill=white, text=black},
+    layer/.style={rectangle, draw=navyblue, dashed, thick, rounded corners=5pt, inner sep=6pt},
+    arrow/.style={-{Stealth[length=2.1mm, width=1.5mm]}, thick, draw=black}
+]
+
+% 1. Sources
+\node[box, fill=blue!8] (s1) {\textbf{USGS Feeds}\\Archival FDSN \&\\Real-Time GeoJSON};
+\node[box, fill=blue!8, below=0.32cm of s1] (s2) {\textbf{EMSC Portal}\\Euro-Med \& Global\\FDSN JSON};
+\node[box, fill=blue!8, below=0.32cm of s2] (s3) {\textbf{GDACS Alerts}\\24h Humanitarian\\RSS XML};
+
+% 2. Bronze Layer
+\node[box, fill=orange!15, right=0.95cm of s1] (bdag) {\textbf{Bronze DAG}\\Every 15 min\\Multi-Source Poll};
+\node[box, fill=orange!8, below=0.32cm of bdag] (bstore) {\textbf{Raw Landing Zone}\\Immutable JSON/XML\\(\texttt{datalake\_bronze/})};
+
+% 3. Silver Layer
+\node[box, fill=cyan!15, right=0.95cm of bdag] (sdag) {\textbf{Silver DAG}\\Validation, Hashing,\\Energy \& Cooldown Gate};
+\node[box, fill=cyan!12, below=0.32cm of sdag] (sparquet) {\textbf{Silver Parquet Lake}\\18 Partitions $\cdot$ 13,870 Rows\\(\texttt{datalake\_silver/})};
+\node[box, fill=green!12, below=0.32cm of sparquet] (pg) {\textbf{Canonical PostgreSQL}\\4,314 Events $\cdot$ 702 Groups\\Per-Source Audit Runs};
+
+% 4. Gold Layer
+\node[box, fill=yellow!18, right=1.05cm of sdag] (gdag) {\textbf{Gold PySpark DAG}\\Triggered by Silver\\OpenJDK 17 Local Mode};
+\node[box, fill=yellow!10, below=0.32cm of gdag] (ggov) {\textbf{Governance Parquet}\\128 Rows $\times$ 13 Cols\\6 KPI Categories};
+\node[box, fill=purple!12, below=0.32cm of ggov] (gstory) {\textbf{Storytelling Parquet}\\282 Rows $\times$ 25 Cols\\7 Analytical Slices};
+
+% 5. Presentation Layer (W4)
+\node[box, fill=teal!14, right=1.15cm of gdag] (loader) {\textbf{Gold Contract Loader}\\\texttt{gold\_loader.py}\\Timestamp Sort \& Cache};
+\node[box, fill=teal!20, below=0.32cm of loader] (dgov) {\textbf{Governance Dash App}\\Port \texttt{:8050} (Engineers)\\7 KPIs $\cdot$ 5 Charts $\cdot$ Table};
+\node[box, fill=red!12, below=0.32cm of dgov] (dstory) {\textbf{Storytelling Dash App}\\Port \texttt{:8051} (Dr. Vance)\\Briefing $\cdot$ Map $\cdot$ 7 Charts};
+
+% Arrows
+\draw[arrow] (s1) -- (bdag);
+\draw[arrow] (s2.east) -| ([xshift=-0.4cm]bdag.west) -- (bdag.west);
+\draw[arrow] (s3.east) -| ([xshift=-0.4cm]bdag.west) -- (bdag.west);
+\draw[arrow] (bdag) -- (bstore);
+\draw[arrow] (bstore.east) -| ([xshift=-0.4cm]sdag.west) -- (sdag.west);
+\draw[arrow] (sdag) -- (sparquet);
+\draw[arrow] (sparquet) -- (pg);
+\draw[arrow] (sdag) -- node[above, font=\scriptsize\sffamily]{Trigger} (gdag);
+\draw[arrow] (sparquet.east) -| ([xshift=-0.42cm]gdag.west) -- (gdag.west);
+\draw[arrow] (pg.east) -| ([xshift=-0.42cm]gdag.west) -- (gdag.west);
+\draw[arrow] (gdag) -- (ggov);
+\draw[arrow] (ggov) -- (gstory);
+\draw[arrow] (ggov.east) -| ([xshift=-0.45cm]loader.west) -- (loader.west);
+\draw[arrow] (gstory.east) -| ([xshift=-0.45cm]loader.west) -- (loader.west);
+\draw[arrow] (loader) -- (dgov);
+\draw[arrow] (dgov) -- (dstory);
+
+% Layers
+\begin{scope}[on background layer]
+\node[layer, fit=(s1)(s2)(s3), label={[font=\scriptsize\bfseries\sffamily, text=navyblue]above:1. Seismic Agencies}] {};
+\node[layer, fit=(bdag)(bstore), label={[font=\scriptsize\bfseries\sffamily, text=navyblue]above:2. Bronze Layer}] {};
+\node[layer, fit=(sdag)(sparquet)(pg), label={[font=\scriptsize\bfseries\sffamily, text=navyblue]above:3. Silver Curation \& DB}] {};
+\node[layer, fit=(gdag)(ggov)(gstory), label={[font=\scriptsize\bfseries\sffamily, text=navyblue]above:4. Gold Layer (PySpark)}] {};
+\node[layer, fit=(loader)(dgov)(dstory), label={[font=\scriptsize\bfseries\sffamily, text=navyblue]above:5. Presentation Tier (Workshop \#4)}] {};
+\end{scope}
+\end{tikzpicture}%
+}
+\caption{End-to-end Workshop~\#4 architecture: automated Bronze extraction, Silver validation and PostgreSQL reconciliation, cooldown-gated TriggerDagRun chaining into PySpark Gold aggregation, and dual containerized Plotly Dash applications reading exclusively from Gold Parquet snapshots.}
+\label{fig:w4_architecture}
+\end{figure*}
+
+Our Workshop~\#4 implementation enforces three foundational architectural guarantees:
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Strict Gold-Only Presentation Isolation (Rule R1):} Both Dash applications consume \emph{exclusively} the latest timestamped Gold Parquet snapshots (\texttt{governance\_YYYYMMDD\_HHMMSS.parquet} and \texttt{storytelling\_YYYYMMDD\_HHMMSS.parquet}) via a shared, contract-validated loader (\texttt{dashboard/gold\_loader.py}). Static AST and regular-expression tests prove that zero module under \texttt{dashboard/} imports \texttt{psycopg2}, \texttt{pyspark}, \texttt{requests}, or \texttt{sqlalchemy}, or accesses \texttt{datalake\_silver/} or \texttt{datalake\_bronze/}.
+    \item \textbf{Complete Audience and Process Segregation (Rule R2):} The Data Governance Dashboard (\texttt{dashboard/governance\_app.py}, port \texttt{:8050}) is built for data engineers and pipeline operators auditing completeness, default-depth pinning, Tukey interquartile outliers, and cross-agency reconciliation. The Seismic Hazard Storytelling Dashboard (\texttt{dashboard/storytelling\_app.py}, port \texttt{:8051}) is designed for Dr.~Elena Vance (Chief Seismic Risk Officer), translating multi-agency telemetry into plain-language hazard posture, crustal depth exposure, and regional hotspots with zero technical data-engineering jargon.
+    \item \textbf{Perceptual Accuracy and Accessible Visual Encoding:} Every visualization adheres to Tufte's data-ink principles~\cite{tufte2001visual}, Few's dashboard layout guidelines~\cite{few2012information}, and Okabe-Ito / ColorBrewer Dark2 colorblind-safe palettes~\cite{okabe2008color,harrower2003colorbrewer}, pairing every status and alert color with distinct geometric marker symbols (\texttt{$\bullet$}, \texttt{$\blacktriangle$}, \texttt{$\blacksquare$}, \texttt{$\blacklozenge$}) and explicit text labels inside a responsive $1920\times 1080$ Bootstrap grid~\cite{dbc_docs}.
+\end{enumerate}
