@@ -205,7 +205,8 @@ earthquake-monitoring-team_1/
 │   ├── hazard_definition.md            # Comprehensive geophysical domain & project formalization
 │   ├── Project Definition Report.pdf   # Workshop #1 compiled PDF report
 │   ├── Workshop_2_Technical_Architecture_Report.pdf
-│   └── Workshop_3_Gold_Pipeline_Report.pdf
+│   ├── Workshop_3_Gold_Pipeline_Report.pdf
+│   └── Workshop_4_Dashboard_Implementation_Report.pdf
 ├── init-db/
 │   └── 01-create-etl-database.sql      # Automated PostgreSQL DB and ETL user provisioning
 ├── notebooks/
@@ -253,8 +254,11 @@ earthquake-monitoring-team_1/
 │   ├── figures/                               # Diagnostic plots generated from Silver and Gold Parquet datasets
 │   └── sections/                              # Modular LaTeX sections (00_abstract .. 08_references)
 ├── workshop_4/
-│   ├── paper/                          # Workshop #4 IEEEtran LaTeX report artifacts
-│   └── screenshots/                    # Verification screenshots of Airflow & both Dash UIs
+│   ├── Workshop_4_Dashboard_Implementation_Report.pdf # Compiled IEEEtran PDF report for Workshop #4
+│   ├── Workshop_4_Dashboard_Implementation_Report.tex # Master IEEEtran LaTeX report for Workshop #4
+│   ├── paper/                          # Workshop #4 IEEEtran LaTeX report copy
+│   ├── screenshots/                    # Verification screenshots of Airflow & both Dash UIs
+│   └── sections/                       # Modular LaTeX sections (00_abstract .. 08_references)
 ├── .env.example                        # Environment variable template (includes AIRFLOW_UID)
 ├── .gitignore                          # Python, data raw, and IDE ignores
 ├── docker-compose.yml                  # Full Docker stack (Airflow 2.10.4, Postgres 16, PySpark, 2 Dashboards)

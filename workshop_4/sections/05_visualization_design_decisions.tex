@@ -1,0 +1,54 @@
+% ======================================================================
+% SECTION 05: VISUALIZATION DESIGN DECISIONS
+% ======================================================================
+\section{Visualization Design Decisions}
+
+Every chart, color assignment, typography rule, and grid dimension across both dashboards was systematically prototyped in Jupyter Notebooks \texttt{04}--\texttt{07} and codified in \texttt{dashboard/theme.py} before building the Dash servers.
+
+\subsection{Justification of Chart Type Selections}
+Following Cleveland and McGill's hierarchy of graphical perception~\cite{cleveland1984graphical} and Munzner's expressiveness and effectiveness principles~\cite{munzner2014visualization}, we selected each chart geometry to match the dimensionality and scale of its underlying Gold slice:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Grouped Bar Chart vs.\ Pie Chart for the 5-Class Gutenberg-Richter Paradox:} In \texttt{storytelling\_app.py} (Panel~A Left), magnitude severity spans 5 ordered classes (\emph{Micro/Minor $<3.0$} through \emph{Major/Great $\ge 6.5$}) and compares two competing proportions: share of event count (\%) versus share of radiated seismic energy (\%). A 5-slice pie chart fails on two counts: five slices exceed the perceptual angle-discrimination limit whenever two classes (\emph{Strong}: $2.02\%$, \emph{Major/Great}: $0.16\%$) occupy razor-thin wedges, and a single pie cannot contrast frequency against energy. A side-by-side grouped bar chart encodes both percentages along a common linear vertical scale with direct outside value labels ($51.6\%$ vs.\ $0.0\%$ on the left; $2.0\%$ vs.\ $40.4\%$ and $0.2\%$ vs.\ $40.1\%$ on the right), making the statistical inversion immediately visible.
+    \item \textbf{3-Class Donut Chart for Focal Depth Regimes:} Conversely, hypocentral depth attenuation partitions the catalog into exactly 3 exhaustive categories (\emph{Shallow $0\text{--}70\text{ km}$}, \emph{Intermediate $70\text{--}300\text{ km}$}, \emph{Deep $>300\text{ km}$}), which falls well within the $\le 4$-segment threshold for part-to-whole donut charts. The central aperture is used productively as a high-contrast KPI callout (\textbf{89.5\% Shallow (4,314 total)}), reinforcing that nearly nine-tenths of monitored earthquakes occur within the upper $70\text{ km}$ crust.
+    \item \textbf{Horizontal Ranked Bar Charts for Long Categorical Labels:} Both the Governance \emph{Explicit Null \& Pinned-Depth Rate} chart (13 attributes), the Governance \emph{Location String Length} chart (4 agencies with min/max error whiskers), and the Storytelling \emph{Top 15 Active Tectonic Regions} chart feature multi-word y-axis labels (e.g., \texttt{MORO GULF, MINDANAO, PHILIPPINES}). Orienting these bars horizontally eliminates rotated or truncated x-axis text and aligns bar lengths along a common horizontal baseline for effortless rank and threshold comparison.
+    \item \textbf{Dual-Axis Trajectory with Redundant Threshold Lines for SAAI:} Because the daily Seismic Activity Anomaly Index ($\text{SAAI}_t = 0.4\,Z_N + 0.6\,Z_E$) is a dimensionless standardized score ($\in [-2.9, +1.6]$) while daily radiated energy spans $\log_{10}(\text{J}) \in [10.8, 15.1]$, Panel~B pairs a solid primary-axis SAAI trajectory overlaid with alert-posture markers against a dotted secondary-axis $\log_{10}(\text{J})$ energy curve and three horizontal policy reference lines ($1.0$, $2.0$, $3.5$).
+    \item \textbf{Natural Earth \texttt{Scattergeo} Map with Dual Visual Channels:} On Panel~F, epicenters encode two orthogonal physical quantities simultaneously: magnitude controls marker radius (scaled non-linearly so $M\,4.5$ to $M\,6.8$ differences are unmistakable), while focal depth maps to the perceptually uniform \texttt{Viridis\_r} sequential colormap ($0\text{ km}$ bright yellow-green to $>600\text{ km}$ deep indigo), overlaid with open crimson rings for USGS tsunami evaluation bulletins.
+\end{itemize}
+
+\subsection{Colorblind-Safe Palette and Triple-Redundant Encoding}
+To ensure full accessibility for users with deuteranopia, protanopia, or tritanopia~\cite{okabe2008color,harrower2003colorbrewer}, \texttt{dashboard/theme.py} bans pure red/green traffic-light pairs and enforces a unified ColorBrewer Dark2 and Okabe-Ito palette across both applications. Crucially, no status or alert tier relies on color alone; every encoding combines \textbf{color + geometric symbol + explicit text label} (Table~\ref{tab:color_system}).
+
+\begin{table}[!t]
+\centering
+\caption{Colorblind-Safe Visual Encoding System (\texttt{dashboard/theme.py}) with Triple Redundancy (Color + Symbol + Text)}
+\label{tab:color_system}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\columnwidth}{p{1.65cm} l p{1.2cm} p{2.15cm} X}
+\toprule
+\textbf{Concept} & \textbf{Hex} & \textbf{Symbol} & \textbf{UI Badge / Label} & \textbf{Perceptual Role} \\
+\midrule
+\textbf{Normal / PASS} & \texttt{\#1B9E77} & Circle (\texttt{$\bullet$}) & \texttt{$\bullet$ Normal} / \texttt{PASS} & Deep teal-green; high contrast on white. \\
+\textbf{Elevated / WARN} & \texttt{\#D95F02} & Triangle (\texttt{$\blacktriangle$}) & \texttt{$\blacktriangle$ Elevated} / \texttt{WARN} & Burnt orange; distinct from teal under CVD. \\
+\textbf{High Alert} & \texttt{\#7570B3} & Square (\texttt{$\blacksquare$}) & \texttt{$\blacksquare$ High (2.0--3.49)} & Muted indigo-violet for mid-high threshold. \\
+\textbf{Critical Alert} & \texttt{\#7B0D1E} & Diamond (\texttt{$\blacklozenge$}) & \texttt{$\blacklozenge$ Critical ($\ge$ 3.5)} & Dark burgundy-crimson; diamond shape. \\
+\textbf{Unavailable} & \texttt{\#64748B} & Open (\texttt{$\circ$}) & \texttt{$\circ$ N/A} & Neutral slate gray for offline DB fallback. \\
+\midrule
+\textbf{USGS Archive} & \texttt{\#1F77B4} & Line / bar & USGS Hist.\ Archive & Steel blue for archival FDSN catalog. \\
+\textbf{EMSC Archive} & \texttt{\#2B8CBE} & Line / bar & EMSC Euro-Med & Cerulean blue for Euro-Med catalog. \\
+\textbf{USGS RT} & \texttt{\#E6AB02} & Line / bar & USGS Real-Time & Okabe-Ito golden ochre for rolling stream. \\
+\textbf{GDACS Alerts} & \texttt{\#CC79A7} & Line / bar & GDACS Alerts & Okabe-Ito reddish purple for RSS alerts. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Typography, Structural Completeness, and 1080p Grid Discipline}
+Every Plotly figure passes through the centralized helper \texttt{style\_figure()} in \texttt{dashboard/theme.py}, which enforces five mandatory structural invariants verified by \texttt{tests/test\_workshop4.py}:
+\begin{enumerate}[leftmargin=*, itemsep=1pt]
+    \item \textbf{Clear Descriptive Title ($\ge 15\text{ px}$ bold Inter/Segoe UI):} Summarizes the analytical question and active mode.
+    \item \textbf{Explicit Axis Labels with Physical Units ($\ge 12\text{ px}$):} Every Cartesian chart specifies units in parentheses, e.g., \emph{Affected Record Share (\%)}, \emph{Attribute Value (Mw / km / $\log_{10}$ J)}, \emph{Descriptor Length (characters)}, \emph{Daily Radiated Energy ($\log_{10}$ J)}, and \emph{Recorded Earthquakes (events/day)}.
+    \item \textbf{Non-Overlapping Legend \& Direct Data Callouts:} Legends are positioned above or beside the plot area with translucent white backgrounds, while bars carry direct outside percentage or count labels with \texttt{cliponaxis=False} and $24\text{--}32\%$ axis headroom so labels never clip.
+    \item \textbf{Bottom-Left Source Attribution Footer:} Every figure embeds a standardized paper-coordinate annotation at $(x=0, y=-0.16)$ attributing the data source (\emph{``Source: Gold Layer --- USGS, EMSC \& GDACS Curated Telemetry''} on \texttt{:8050}; \emph{``Source: USGS, EMSC \& GDACS Global Seismic Monitoring Networks''} on \texttt{:8051}).
+    \item \textbf{1080p Viewport Budget:} Using \texttt{dbc.Container(fluid=True)} with \texttt{maxWidth: 1860px} and constrained figure heights ($360\text{--}450\text{ px}$), both applications render across a $1920\times 1080$ desktop screen with zero horizontal overflow and generous whitespace margins.
+\end{enumerate}

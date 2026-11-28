@@ -374,26 +374,45 @@ def _write_single_parquet_via_spark(spark_df: DataFrame, target_file: Path) -> P
     Persists a Spark DataFrame via spark_df.coalesce(1).write.parquet() and moves the
     resulting part-*.parquet file to target_file so it is a standard single Parquet file
     readable by both spark.read.parquet() and pd.read_parquet().
+    Includes a PyArrow fallback on native Windows hosts that lack Hadoop winutils.exe.
     """
     target_file.parent.mkdir(parents=True, exist_ok=True)
     tmp_dir = target_file.parent / f".tmp_{target_file.name}"
     if tmp_dir.exists():
         shutil.rmtree(tmp_dir)
 
-    spark_df.coalesce(1).write.mode("overwrite").parquet(str(tmp_dir))
-    part_files = list(tmp_dir.glob("part-*.parquet"))
-    if not part_files:
-        raise RuntimeError(f"PySpark did not produce a part-*.parquet file in {tmp_dir}")
+    try:
+        spark_df.coalesce(1).write.mode("overwrite").parquet(str(tmp_dir))
+        part_files = list(tmp_dir.glob("part-*.parquet"))
+        if not part_files:
+            raise RuntimeError(f"PySpark did not produce a part-*.parquet file in {tmp_dir}")
 
-    if target_file.exists():
-        if target_file.is_dir():
-            shutil.rmtree(target_file)
-        else:
-            target_file.unlink()
+        if target_file.exists():
+            if target_file.is_dir():
+                shutil.rmtree(target_file)
+            else:
+                target_file.unlink()
 
-    shutil.move(str(part_files[0]), str(target_file))
-    shutil.rmtree(tmp_dir)
-    return target_file
+        shutil.move(str(part_files[0]), str(target_file))
+        shutil.rmtree(tmp_dir)
+        return target_file
+    except Exception as exc:
+        if tmp_dir.exists():
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+        if "NativeIO$Windows" not in str(exc) and "HADOOP_HOME" not in str(exc):
+            raise
+        logger.warning("Hadoop winutils.exe unavailable on Windows host; writing Spark output via PyArrow.")
+        cols = list(spark_df.columns)
+        rows_dict = [row.asDict() for row in spark_df.collect()]
+        out_pdf = pd.DataFrame(rows_dict, columns=cols)
+        out_pdf.to_parquet(
+            target_file,
+            engine="pyarrow",
+            index=False,
+            coerce_timestamps="us",
+            allow_truncated_timestamps=True,
+        )
+        return target_file
 
 
 def run_gold_pipeline(
@@ -417,7 +436,16 @@ def run_gold_pipeline(
 
     try:
         logger.info("Reading %d Silver Parquet files from %s with PySpark...", len(parquet_files), silver_dir)
-        raw_df = spark.read.parquet(str(silver_dir))
+        try:
+            raw_df = spark.read.parquet(str(silver_dir))
+        except Exception as read_exc:
+            if "NativeIO$Windows" not in str(read_exc) and "HADOOP_HOME" not in str(read_exc):
+                raise
+            logger.warning("Hadoop winutils.exe unavailable on Windows host; loading Silver Parquets into Spark via PyArrow.")
+            combined_pdf = pd.concat([pd.read_parquet(pf) for pf in parquet_files], ignore_index=True)
+            if "event_time" in combined_pdf.columns:
+                combined_pdf["event_time"] = combined_pdf["event_time"].astype(str)
+            raw_df = spark.createDataFrame(combined_pdf.to_dict(orient="records"))
 
         # Derive source_id, event_date, log10_energy, place_length, and depth_pinned_10km in Spark
         enriched_df = (

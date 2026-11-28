@@ -1,0 +1,56 @@
+% ======================================================================
+% SECTION 03: GOVERNANCE DASHBOARD DOCUMENTATION
+% ======================================================================
+\section{Governance Dashboard Documentation (\texttt{:8050})}
+
+\subsection{Target Audience, Purpose, and Architectural Layout}
+The \textbf{Data Governance \& Structural Health Dashboard} (\texttt{dashboard/governance\_app.py}, served on \texttt{http://localhost:8050}) is engineered specifically for data engineers, pipeline administrators, and data-quality auditors. Its objective is to provide immediate operational visibility into multi-catalog ingestion completeness, cross-snapshot deduplication ratios, teleseismic fixed-depth artifacts, physical coordinate/magnitude boundary compliance, Tukey interquartile outlier rates, string descriptor consistency, and cross-agency event reconciliation.
+
+To fit cleanly on a standard $1920\times 1080$ monitor without horizontal scrolling, the interface uses a structured five-tier vertical layout built with \texttt{dash\_bootstrap\_components} (\texttt{FLATLY} theme)~\cite{dbc_docs}:
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Top Telemetry Banner:} Displays the dashboard title, active Gold Parquet filename (\texttt{governance\_20261127\_210024.parquet}), UTC computation timestamp, a 60-second automatic polling timer (\texttt{dcc.Interval}), and a manual \texttt{$\circlearrowright$ Refresh Gold Data} button (\texttt{gov-refresh-btn}).
+    \item \textbf{Executive SLA Summary Strip (7 KPI Cards):} Arranged in a balanced two-row Bootstrap grid---four 3-column cards on the top row (\emph{Curated Records Read}, \emph{Unique Canonical Events}, \emph{Cross-Snapshot Duplicate Rate}, \emph{Physical \& Bound Compliance}) and three 4-column cards on the second row (\emph{Pinned 10~km Depth Rate}, \emph{Quarantined Records}, \emph{Cross-Agency Matched Pairs}). Every card displays its primary metric, supporting count, explicit SLA threshold, and a redundant symbol-plus-text badge (\texttt{$\bullet$ PASS}, \texttt{$\blacktriangle$ WARN}, or \texttt{$\circ$ N/A}).
+    \item \textbf{Diagnostic Row 1 (Completeness \& Temporal Ingestion):} A 6-column left panel hosting the \emph{Explicit Null \& Pinned-Depth Rate} horizontal bar chart, paired with a 6-column right panel containing an interactive multi-source dropdown (\texttt{gov-source-filter}), a \emph{Daily / Cumulative} aggregation radio toggle (\texttt{gov-volume-mode}), and the \emph{Ingested Event Volume Over Time} trajectory chart.
+    \item \textbf{Diagnostic Row 2 (Distribution Skewness \& Text Metadata):} Three equal 4-column panels side by side: (left)~\emph{Tukey IQR Outlier Rate per Numeric Field (\%)}, (center)~\emph{Quartile Spread ($Q_1$--Median--$Q_3$) \& Upper Tukey Fence}, and (right)~\emph{Location String Length by Agency (Mean $\pm$ Min/Max Whiskers)}.
+    \item \textbf{Interactive Audit Ledger:} A native sortable, filterable, 12-row-paginated \texttt{dash\_table.DataTable} (\texttt{gov-kpi-table}) exposing all 128 Gold governance KPI rows across 9 human-readable columns, prioritized so executive summary and warning SLAs appear on page~1 ahead of granular daily volume rows.
+\end{enumerate}
+
+\subsection{Component List, Gold KPI Mapping, and Verified Metrics}
+Table~\ref{tab:gov_components} maps every visual component of the Governance Dashboard to its underlying \texttt{kpi\_category} in \texttt{governance\_20261127\_210024.parquet} (128 rows $\times$ 13 columns) and reports the exact verified metrics from the latest production snapshot.
+
+\begin{table*}[!t]
+\centering
+\caption{Governance Dashboard (\texttt{:8050}) Component Mapping and Verified Gold KPI Metrics (\texttt{governance\_20261127\_210024.parquet})}
+\label{tab:gov_components}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{p{2.25cm} p{2.15cm} p{2.65cm} p{1.65cm} p{1.75cm} p{1.55cm} X}
+\toprule
+\textbf{Component} & \textbf{Gold \texttt{kpi\_category}} & \textbf{Metric / Scope} & \textbf{Primary} & \textbf{Secondary} & \textbf{SLA / Status} & \textbf{Engineering Rationale \& Audit Interpretation} \\
+\midrule
+\textbf{Card 1:} Curated Records Read & \texttt{summary} & \texttt{total\_silver\_\allowbreak records\_read} & $13,870$ rows & $18$ Parquet files & $\ge 100$ (\texttt{PASS}) & Verifies multi-batch folder scan across all Silver Parquet partitions. \\
+\textbf{Card 2:} Unique Canonical Events & \texttt{summary} & \texttt{unique\_dedup\allowbreak licated\_events} & $4,314$ events & $13,870$ raw read & $\ge 100$ (\texttt{PASS}) & Canonical corpus size after deduplicating overlapping ingestion snapshots by \texttt{event\_id}. \\
+\textbf{Card 3:} Cross-Snapshot Dup Rate & \texttt{summary} & \texttt{intra\_lake\_dup\allowbreak licate\_rate\_pct} & $68.90\%$ & $9,556$ dup rows & $\le 50\%$ (\texttt{WARN}) & Expected effect of 15-min polling over rolling 24h feeds; confirms deduplication necessity. \\
+\textbf{Card 4:} Physical \& Bound Compliance & \texttt{summary} & \texttt{schema\_compli\allowbreak ance\_rate\_pct} & $100.00\%$ & $4,314$ valid rows & $\ge 99\%$ (\texttt{PASS}) & Confirms 100\% of Silver records satisfy WGS84 coordinate and magnitude bounds ($[-1, 10]$). \\
+\textbf{Card 5:} Pinned 10~km Depth Rate & \texttt{summary} & \texttt{pinned\_10km\_\allowbreak depth\_rate\_pct} & $37.18\%$ & $1,604$ events & $\le 25\%$ (\texttt{WARN}) & Flags seismological agency default depth pinning ($10.0\text{ km}$) when focal depth is unconstrained. \\
+\textbf{Card 6:} Quarantined Records & \texttt{summary} & \texttt{quarantined\_rec\allowbreak ords\_detected} & $0$ ($0.000\%$) & DB status $= 1.0$ & $\le 50$ (\texttt{PASS}) & Queries live PostgreSQL \texttt{rejected\_record}; falls back to \texttt{N/A} (\texttt{UNAVAILABLE}) if DB offline. \\
+\textbf{Card 7:} Cross-Agency Matched Pairs & \texttt{summary} & \texttt{cross\_source\_\allowbreak matched\_pairs} & $764$ pairs & $702$ event groups & $\ge 50$ (\texttt{PASS}) & Reconciles $1,435$ multi-agency detections into $671$ two-way and $31$ three-way physical event groups. \\
+\midrule
+\textbf{Chart 1:} Null \& Pinned-Depth Bars & \texttt{null\_rate\_\allowbreak per\_field} (13) & 12 core cols vs.\ \texttt{depth\_\allowbreak km\_pinned\_default} & $0.00\%$ (12/12) / $37.18\%$ & $0$ nulls / $1,604$ pinned & $\le 5\%$ (\texttt{PASS}) / $\le 25\%$ (\texttt{WARN}) & Separates true schema nulls (0\% across all 12 Silver columns) from domain $10\text{ km}$ sentinel values. \\
+\textbf{Chart 2:} Volume Over Time Line & \texttt{volume\_by\_\allowbreak source} (4) \& \texttt{over\_time} (92) & \texttt{usgs\_rt}, \texttt{emsc}, \texttt{usgs\_fdsn}, \texttt{gdacs} & $1,761$ ($40.8\%$) / $1,260$ ($29.2\%$) & $1,250$ ($29.0\%$) / $43$ ($1.0\%$) & Daily \& Cumul. (\texttt{PASS}) & Tracks daily ingestion throughput and cumulative catalog growth across 48 UTC dates per source. \\
+\textbf{Chart 3:} Tukey IQR Outlier Rate & \texttt{outlier\_rate\_\allowbreak per\_numeric} (4) & \texttt{depth\_km}, \texttt{energy\_j}, \texttt{magnitude}, \texttt{log10\_e} & $19.52\%$ (depth) / $14.35\%$ (J) & $0.00\%$ ($M$) / $0.00\%$ ($\log_{10}E$) & $\le 15\%$ (\texttt{WARN} on depth) & Proves that deep subduction earthquakes ($>29.2\text{ km}$) and linear energy are physical extremes, not errors. \\
+\textbf{Chart 4:} Quartile Spread \& Fence & \texttt{outlier\_rate\_\allowbreak per\_numeric} (4) & $(Q_1, Q_2, Q_3, \text{Fence})$ per numeric attribute & Depth: $7.23$, $10.0$, $16.0\text{ km}$ & $\log_{10}E$: $7.37$, $9.02$, $11.70$ & Upper fence: $29.16\text{ km}$ & Projects linear Joules onto $\log_{10}(\text{J})$ so multi-order energy quartiles remain visually legible alongside $M$ and km. \\
+\textbf{Chart 5:} Location String Length & \texttt{text\_length\_\allowbreak statistics} (4 rows) & Character length of \texttt{place} per agency & EMSC: $20.2$, USGS: $27.6$--$29.3$ & GDACS: $112.0$ ($97$--$134$) & $\le 120$ chars (\texttt{PASS}) & Monitors agency formatting conventions; GDACS embeds multi-clause humanitarian summary strings. \\
+\textbf{Audit Table:} 9-Col SLA DataTable & All 6 categories (128 rows) & Sortable \& filterable audit ledger & 128 KPI rows & Page size: 12 rows & Conditional badges & Surfaces \texttt{UNAVAILABLE} and \texttt{WARN} SLAs at the top of page~1 for rapid triage by data engineers. \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Design Rationale for Data Engineers}
+Three engineering insights drove the design of the Governance Dashboard:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Decoupling True Missingness from Geophysical Sentinel Values:} When seismological networks detect a distant earthquake whose hypocentral depth cannot be resolved from $P$-wave arrival geometry alone, automated locators fix focal depth at $10.0\text{ km}$. If a governance dashboard only checks \texttt{IS NULL}, it reports $0.00\%$ missingness and hides the fact that $37.18\%$ ($1,604$ events) carry a synthetic default depth. Chart~1 (\texttt{build\_null\_rate\_fig}) plots explicit column null rates ($0.00\%$ across all 12 attributes, \texttt{PASS} against the $5\%$ SLA) directly against \texttt{depth\_km\_pinned\_default\_10km} ($37.18\%$, \texttt{WARN} against the $25\%$ SLA), preventing downstream analysts from misinterpreting $10\text{ km}$ spikes as physical fault horizons.
+    \item \textbf{Explaining Linear vs.\ Logarithmic Outlier Behavior:} Because radiated energy scales exponentially with magnitude ($E = 10^{4.8 + 1.5M}$), linear \texttt{energy\_joules} exhibits a $14.35\%$ Tukey IQR outlier rate ($619$ events above $Q_3 + 1.5\,\text{IQR}$), whereas $\log_{10}(E)$ and \texttt{magnitude} exhibit $0.00\%$ outliers. Pairing Chart~3 (Outlier Rate) with Chart~4 (Quartile Spread) visually justifies why the Gold layer standardizes on $\log_{10}(E)$ for anomaly detection and why deep-focus earthquakes ($19.52\%$ above $29.16\text{ km}$) must be retained rather than trimmed.
+    \item \textbf{Graceful Audit Degradation:} Rather than crashing or showing fake numbers when running offline without PostgreSQL, \texttt{extract\_governance\_kpis} inspects \texttt{quarantine\_source\_status}: when live (\texttt{1.0}), it displays the verified count and rate; if offline (\texttt{0.0}), it renders \texttt{N/A} with the neutral slate badge \texttt{$\circ$ N/A} and subtitle \emph{``Audit database offline (safe fallback active)''}.
+\end{itemize}

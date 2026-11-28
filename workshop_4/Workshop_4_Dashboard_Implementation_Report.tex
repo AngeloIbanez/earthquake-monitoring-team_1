@@ -1,0 +1,103 @@
+\documentclass[10pt,journal,compsoc]{IEEEtran}
+
+% --- Packages ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, calc, backgrounds}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+
+% --- Spacing & Layout Tuning ---
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\captionsetup{font=footnotesize, labelfont=bf, skip=4pt}
+
+% --- Color Palette ---
+\definecolor{codegreen}{rgb}{0,0.5,0}
+\definecolor{codegray}{rgb}{0.45,0.45,0.45}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.97,0.97,0.98}
+\definecolor{navyblue}{RGB}{20,45,90}
+\definecolor{AlertGreen}{HTML}{1B9E77}
+\definecolor{AlertAmber}{HTML}{D95F02}
+\definecolor{AlertPurple}{HTML}{7570B3}
+\definecolor{AlertCrimson}{HTML}{7B0D1E}
+\definecolor{SteelBlue}{HTML}{3B6998}
+
+% --- Code Listing Configuration ---
+\lstdefinestyle{ieee_code}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{blue!80!black}\bfseries,
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\scriptsize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=4pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2,
+    frame=single,
+    rulecolor=\color{black!20},
+    xleftmargin=8pt,
+    xrightmargin=3pt
+}
+\lstset{style=ieee_code}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=navyblue,
+    filecolor=navyblue,      
+    urlcolor=navyblue,
+    citecolor=navyblue,
+    pdftitle={Workshop 4 - Interactive Dashboards with Plotly Dash - Team 1},
+    pdfauthor={Angelo Ibanez, Mauricio Sanchez, Juan Cordoba}
+}
+
+\begin{document}
+
+\title{End-to-End Medallion Integration and Dual Audience-Segregated Plotly Dash Applications for Global Earthquake Activity Monitoring}
+
+\author{Angelo~Ib\'{a}\~{n}ez~(20212020007),
+        Mauricio~S\'{a}nchez~(20212020045),
+        and~Juan~C\'{o}rdoba~(20211020097)%
+\thanks{Manuscript submitted for Workshop \#4: Interactive Dashboards with Plotly Dash. Course: Data Analysis Programming (Programaci\'{o}n para An\'{a}lisis de Datos), Semester 2026-II. Instructor: Prof. Carlos Andr\'{e}s Sierra, M.Sc.}%
+\thanks{Project: Natural Hazard Monitoring Systems --- Team 1: Earthquake Activity Monitoring (USGS, EMSC, GDACS). Universidad Distrital Francisco Jos\'{e} de Caldas, Bogot\'{a}, Colombia.}%
+\thanks{GitHub Repository: \url{https://github.com/AngeloIbanez/earthquake-monitoring-team_1} (Tag: \texttt{v1.0-workshop4}).}}
+
+\markboth{Data Analysis Programming $\cdot$ Workshop \#4: Interactive Dashboards with Plotly Dash $\cdot$ Team 1 (2026-II)}%
+{Ib\'{a}\~{n}ez \MakeLowercase{\textit{et al.}}: End-to-End Medallion Integration and Dual Plotly Dash Applications for Earthquake Monitoring}
+
+\input{sections/00_abstract}
+
+\maketitle
+
+\input{sections/01_executive_summary}
+\input{sections/02_integration_adjustments}
+\input{sections/03_governance_dashboard}
+\input{sections/04_storytelling_dashboard}
+\input{sections/05_visualization_design_decisions}
+\input{sections/06_reproducibility_evidence}
+\input{sections/07_challenges_and_resolutions}
+\input{sections/08_references}
+
+\end{document}

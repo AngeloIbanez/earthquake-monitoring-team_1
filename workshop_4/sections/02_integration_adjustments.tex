@@ -1,0 +1,59 @@
+% ======================================================================
+% SECTION 02: INTEGRATION ADJUSTMENTS
+% ======================================================================
+\section{Integration Adjustments (Workshop \#3 vs. Workshop \#4)}
+
+A core requirement of Workshop~\#4 is to distinguish pipeline and Gold-layer improvements already completed in Workshop~\#3 from the new integration adjustments introduced specifically in Workshop~\#4 to achieve autonomous end-to-end operation and support rich interactive visual analytics. Table~\ref{tab:w3_vs_w4} provides an explicit side-by-side delineation across all seven modified subsystems.
+
+\begin{table*}[!t]
+\centering
+\caption{Explicit Distinction Between Workshop \#3 Pipeline Improvements and Workshop \#4 End-to-End Integration Adjustments}
+\label{tab:w3_vs_w4}
+\scriptsize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{p{2.3cm} p{4.6cm} p{5.0cm} X}
+\toprule
+\textbf{Subsystem} & \textbf{Already Covered in Workshop \#3} & \textbf{New Integration Adjustment in Workshop \#4} & \textbf{Why It Was Required for Dashboards} \\
+\midrule
+\textbf{1. DAG Chaining \& Cooldown Gate} & Three Airflow DAGs (\texttt{bronze}, \texttt{silver}, \texttt{gold}) existed with cron schedules (\texttt{*/15}, \texttt{*/20}, \texttt{0 */6}), but \texttt{silver\_processing\_dag} did not trigger \texttt{gold\_processing\_dag}. & Added \texttt{ShortCircuitOperator} (\texttt{check\_gold\_trigger\_cooldown}) + \texttt{TriggerDagRunOperator} (\texttt{trigger\_gold\_processing}) at the tail of \texttt{silver\_processing\_dag.py}. & Ensures newly curated Silver batches propagate to Gold and refresh both Dash apps automatically while preventing back-to-back PySpark JVM storms via a 15-minute cooldown. \\
+\textbf{2. Per-Source Audit Logging in Silver} & \texttt{src/ingest.py} logged CLI runs, and \texttt{silver\_processing\_dag.py} upserted events and \texttt{event\_group} links into PostgreSQL, but did not write per-source \texttt{ingestion\_run} rows during DAG runs. & Upgraded \texttt{persist\_to\_postgres} in \texttt{silver\_processing\_dag.py} to open and complete per-source \texttt{ingestion\_run} audit entries tracking \texttt{rows\_in}, \texttt{rows\_new}, and \texttt{rows\_rejected}, and link \texttt{rejected\_record} rows idempotently by JSON MD5 digest. & Supplies live, source-attributed audit trails in PostgreSQL so Gold governance summaries reflect real Airflow executions rather than CLI-only runs. \\
+\textbf{3. Dynamic Non-Literal Governance KPIs} & \texttt{src/gold\_pyspark.py} computed null rates, source volumes, IQR outliers, and text lengths in PySpark, but fell back to hardcoded constants (\texttt{568.0} matched pairs, \texttt{3.0} quarantined rows) when PostgreSQL was not queried. & Eliminated all hardcoded KPI literals in \texttt{src/gold\_pyspark.py}. Added \texttt{\_compute\_live\_governance\_Context()} to query live PostgreSQL \texttt{rejected\_record} and \texttt{event\_group} tables, or compute exact Haversine/temporal matching via \texttt{src/matching.py} and emit \texttt{NaN}/\texttt{UNAVAILABLE} if the audit DB is unreachable. & Guarantees that all 7 KPI cards in the Governance Dashboard display authentic telemetry (764 matched pairs across 702 groups) and honest \texttt{UNAVAILABLE} badges if the database is offline. \\
+\textbf{4. Additive Gold Storytelling Schema} & \texttt{storytelling\_*.parquet} had 14 columns and 5 \texttt{aggregation\_type} families (\texttt{severity\_distribution}, \texttt{temporal\_trend\_saai}, \texttt{top\_regions\_keywords}, \texttt{source\_comparison}, \texttt{depth\_regime\_breakdown}; 84 rows). & Expanded \texttt{storytelling\_*.parquet} to 25 columns (preserving all 14 Workshop~\#3 columns) and added 2 new \texttt{aggregation\_type} slices: \texttt{recent\_significant\_events} (190 geocoded $M \ge 4.5$ rows) and \texttt{historical\_vs\_current} (4 cohort baseline rows), totaling 282 rows. & Powers the global interactive \texttt{scatter\_geo} epicenter map, exact energy-share paradox bars (\texttt{energy\_share\_pct}), agency-specific tsunami notices (\texttt{tsunami\_flag}), and the Archival vs. Rolling Cohort comparison view. \\
+\textbf{5. Formal Gold Data Contract \& Validator} & Schema validation was embedded inside \texttt{gold\_processing\_dag} task assertions and \texttt{tests/test\_workshop3.py}. & Authored \texttt{docs/gold\_contract\_w4.md} and standalone validator \texttt{scripts/validate\_gold\_contract.py} checking schemas, physical bounds, and cross-file volume/energy conservation. & Establishes a strict interface contract between the PySpark producer and Dash consumers, catching any schema drift or conservation mismatch before rendering. \\
+\textbf{6. Timestamp-Based Gold Loader \& Cache} & Notebooks read specific Gold Parquet paths or sorted directory listings without caching or filename timestamp parsing. & Implemented \texttt{dashboard/gold\_loader.py} with regex UTC timestamp resolution (\texttt{YYYYMMDD\_HHMMSS}), schema contract verification, and \texttt{(path, mtime\_ns)} in-memory fingerprint caching. & Prevents \texttt{git clone} or file-copy filesystem \texttt{mtime} artifacts from loading stale snapshots and avoids redundant Parquet disk I/O during 60-second UI polling. \\
+\textbf{7. Docker Compose Dashboard Services} & \texttt{docker-compose.yml} ran \texttt{postgres}, \texttt{airflow-init}, \texttt{airflow-webserver} (\texttt{:8080}), and \texttt{airflow-scheduler} using the custom OpenJDK~17 image. & Added \texttt{dashboard-governance} (\texttt{:8050}) and \texttt{dashboard-storytelling} (\texttt{:8051}) services to \texttt{docker-compose.yml} with read-only \texttt{datalake\_gold} mounts, \texttt{DASH\_HOST=0.0.0.0}, and \texttt{AIRFLOW\_UID} in \texttt{.env.example}. & Enables single-command (\texttt{docker compose up --build -d}) deployment of the entire orchestration and dual-dashboard stack without host port conflicts. \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Automated Silver-to-Gold DAG Chaining with Cooldown Protection}
+In Workshop~\#3, \texttt{silver\_processing\_dag} (scheduled every 20 minutes) and \texttt{gold\_processing\_dag} (scheduled every 6 hours) operated independently. During Workshop~\#4 integration testing, we chained the tail of \texttt{silver\_processing\_dag} directly to \texttt{gold\_processing\_dag} using Airflow's \texttt{TriggerDagRunOperator} (\texttt{wait\_for\_completion=False}, \texttt{reset\_dag\_run=True}):
+\begin{lstlisting}[language=Python, caption={Cooldown-gated Silver-to-Gold DAG chaining in \texttt{airflow/dags/silver\_processing\_dag.py}.}]
+gold_cooldown_gate = ShortCircuitOperator(
+    task_id="check_gold_trigger_cooldown",
+    python_callable=_check_gold_cooldown,
+)
+trigger_gold_dag = TriggerDagRunOperator(
+    task_id="trigger_gold_processing",
+    trigger_dag_id="gold_processing_dag",
+    wait_for_completion=False,
+    reset_dag_run=True,
+)
+wait_for_bronze_files >> db_prep >> parsed_bundle >> clean_bundle >> [write_parquet, write_db] >> gold_cooldown_gate >> trigger_gold_dag
+\end{lstlisting}
+Because launching a local PySpark JVM inside Docker consumes significant memory and CPU for 40--90 seconds, triggering Gold unconditionally on rapid back-to-back Silver runs could cause resource contention. The gate function \texttt{\_check\_gold\_cooldown} inspects the run context: if the Silver run was triggered manually (\texttt{run\_type == "manual"}) or passes \texttt{\{"force\_gold": true\}}, it triggers Gold immediately for deterministic end-to-end testing; otherwise, it parses the UTC timestamp token \texttt{YYYYMMDD\_HHMMSS} of the latest \texttt{governance\_*.parquet} file in \texttt{datalake\_gold/} and short-circuits if the snapshot is newer than \texttt{GOLD\_MIN\_INTERVAL\_MINUTES} (default 15 minutes).
+
+\subsection{Additive Gold Storytelling Schema and Cross-Dataset Invariants}
+To preserve full backward compatibility with Workshop~\#3 tests while enabling geospatial and cohort analytics in Workshop~\#4, we kept all 13 columns of \texttt{governance\_*.parquet} and all 14 core columns of \texttt{storytelling\_*.parquet} intact, appending 11 nullable analytical columns to the Storytelling dataset (\texttt{latitude}, \texttt{longitude}, \texttt{energy\_share\_pct}, \texttt{event\_timestamp\_utc}, \texttt{source\_id}, \texttt{tsunami\_flag}, \texttt{is\_pinned\_depth}, \texttt{daily\_rate}, \texttt{median\_depth\_km}, \texttt{daily\_energy\_joules}, and \texttt{m55\_plus\_share\_pct}).
+
+Let $E_i = 10^{4.8 + 1.5 M_i}$ denote the Gutenberg-Richter radiated seismic energy in Joules~\cite{gutenberg1956} for unique deduplicated event $i \in \{1, \dots, N\}$. For each magnitude severity class $c$ or depth regime $d$, PySpark now computes the exact corpus energy share:
+\begin{equation}
+    \text{energy\_share\_pct}(c) = 100 \times \frac{\sum_{i \in c} E_i}{\sum_{j=1}^{N} E_j}, \quad \sum_{c} \text{energy\_share\_pct}(c) = 100.0\%.
+    \label{eq:energy_share}
+\end{equation}
+Furthermore, \texttt{scripts/validate\_gold\_contract.py} enforces strict cross-dataset volume conservation across both Gold files:
+\begin{align}
+    N_{\text{unique}} &= \sum_{s \in \text{sources}} N_{\text{gov, vol}}(s) = \sum_{c \in \text{severity}} N_{\text{story, sev}}(c) \nonumber \\
+    &= \sum_{d \in \text{depth}} N_{\text{story, depth}}(d) = 4,314\text{ events.}
+    \label{eq:conservation}
+\end{align}

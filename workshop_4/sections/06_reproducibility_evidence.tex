@@ -1,0 +1,122 @@
+% ======================================================================
+% SECTION 06: REPRODUCIBILITY EVIDENCE
+% ======================================================================
+\section{Reproducibility Evidence}
+
+To demonstrate full end-to-end reproducibility from raw multi-agency ingestion to live browser visualization, the complete stack (\texttt{postgres}, \texttt{airflow-init}, \texttt{airflow-webserver}, \texttt{airflow-scheduler}, \texttt{dashboard-governance}, and \texttt{dashboard-storytelling}) was built and executed via Docker Compose, and verified against both the standalone Gold contract validator and our automated \texttt{pytest} suite.
+
+\subsection{Airflow Pipeline Orchestration Evidence (\texttt{:8080})}
+Fig.~\ref{fig:airflow_evidence} presents live screenshots of the Apache Airflow 2.10.4 Web UI running on \texttt{http://localhost:8080}. In Fig.~\ref{fig:airflow_dags}, all three Medallion DAGs (\texttt{bronze\_ingestion\_dag}, \texttt{silver\_processing\_dag}, and \texttt{gold\_processing\_dag}) are active, unpaused, and succeeding on schedule. Fig.~\ref{fig:airflow_gold_grid} shows the Grid execution view of \texttt{gold\_processing\_dag}, confirming green success across all three TaskFlow stages (\texttt{verify\_silver\_inputs} $\rightarrow$ \texttt{execute\_pyspark\_gold\_aggregations} $\rightarrow$ \texttt{validate\_gold\_outputs}) with a mean execution duration of $67\text{ s}$ (min $40\text{ s}$, max $92\text{ s}$).
+
+\begin{figure*}[!t]
+\centering
+\begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{screenshots/01_airflow_dags_overview.png}
+    \caption{Airflow DAGs overview (\texttt{http://localhost:8080/home}) showing all three Medallion pipelines (\texttt{bronze\_ingestion\_dag}, \texttt{silver\_processing\_dag}, and \texttt{gold\_processing\_dag}) active and succeeding.}
+    \label{fig:airflow_dags}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{screenshots/02_airflow_gold_dag_run.png}
+    \caption{Grid view of \texttt{gold\_processing\_dag} confirming successful completion of \texttt{verify\_silver\_inputs}, \texttt{execute\_pyspark\_gold\_aggregations}, and \texttt{validate\_gold\_outputs}.}
+    \label{fig:airflow_gold_grid}
+\end{subfigure}
+\caption{Reproducibility evidence of the containerized Apache Airflow 2.10.4 orchestration tier executing the end-to-end Bronze $\rightarrow$ Silver $\rightarrow$ Gold pipeline.}
+\label{fig:airflow_evidence}
+\end{figure*}
+
+\subsection{Data Governance Dashboard Browser Evidence (\texttt{:8050})}
+Fig.~\ref{fig:gov_evidence} shows the live Data Governance Dashboard running in a desktop browser at \texttt{http://localhost:8050}. Fig.~\ref{fig:gov_top} captures the top telemetry banner, the 7 executive SLA KPI cards (\texttt{PASS} badges in teal-green with \texttt{$\bullet$}, \texttt{WARN} badges in burnt orange with \texttt{$\blacktriangle$} for cross-snapshot duplicate rate and $10\text{ km}$ pinned depth), the \emph{Explicit Null Rate (12/12 Columns at 0.00\%) vs.\ Default 10~km Depth Pinning} horizontal bar chart, and the multi-agency daily volume chart. Fig.~\ref{fig:gov_bottom} shows the lower diagnostic tier (\emph{Tukey IQR Outlier Rate}, \emph{Quartile Spread \& Upper Tukey Fence}, and \emph{Location String Length by Agency}) together with the filterable 9-column \emph{Data Quality \& Governance SLA Summary Table}. Fig.~\ref{fig:gov_filtered} demonstrates interactive callback reactivity when filtering the ingestion chart exclusively to \emph{USGS Historical Archive} and toggling aggregation mode from \emph{Daily} to \emph{Cumulative}.
+
+\begin{figure*}[!t]
+\centering
+\begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{screenshots/03_governance_overview_kpis.png}
+    \caption{Governance Dashboard top viewport (\texttt{http://localhost:8050}): 7 executive SLA KPI cards, Explicit Null vs.\ 10~km Pinned-Depth chart, and multi-source Daily Volume chart.}
+    \label{fig:gov_top}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{screenshots/04_governance_charts_table.png}
+    \caption{Governance Dashboard lower viewport: Tukey IQR Outlier Rate bar chart, Quartile Spread ($\log_{10}\text{ J}$ projection), Location String Length whiskers, and sortable SLA DataTable.}
+    \label{fig:gov_bottom}
+\end{subfigure}
+
+\vspace{0.2cm}
+\begin{subfigure}[t]{0.68\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{screenshots/05_governance_filtered_view.png}
+    \caption{Interactive Governance callback verification: filtering \emph{Ingested Event Volume Over Time} to a single source (\emph{USGS Historical Archive}) and toggling the radio selector to \emph{Cumulative} growth mode.}
+    \label{fig:gov_filtered}
+\end{subfigure}
+\caption{Live browser verification of the Data Governance \& Structural Health Dashboard (\texttt{dashboard/governance\_app.py}) on port \texttt{:8050}.}
+\label{fig:gov_evidence}
+\end{figure*}
+
+\subsection{Seismic Hazard Storytelling Dashboard Browser Evidence (\texttt{:8051})}
+Fig.~\ref{fig:story_evidence} presents the live Seismic Hazard Storytelling Dashboard at \texttt{http://localhost:8051}. Fig.~\ref{fig:story_top} displays the Executive Seismic Situational Briefing card with the amber Responsible-Use Notice, the synchronized global filter bar, the dual-axis \emph{Daily Seismic Anomaly Index (SAAI) \& Radiated Energy Trajectory}, and the \emph{Daily Earthquake Count \& Swarm Peak Activity} chart with automated callouts. Fig.~\ref{fig:story_map} shows the full-width \emph{Global Significant Earthquake Epicenters} map alongside the \emph{Volume vs.\ Energy Paradox} grouped bar chart and the \emph{Focal Depth Regimes} donut chart ($89.5\%$ Shallow). Fig.~\ref{fig:story_regions} shows the \emph{Top 15 Active Tectonic Regions} horizontal bar chart paired with the \emph{Earthquake Volume \& Magnitude Profile by Monitoring Network} stacked bar chart. Finally, Fig.~\ref{fig:story_filtered} demonstrates synchronized cross-panel reactivity when Dr.~Vance filters the dashboard to \texttt{Normal (< 1.0)} alert posture and the \texttt{EMSC Euro-Med Archive} network, dynamically updating the SAAI trajectory, daily swarm counts, and global map ($23$ displayed EMSC significant events).
+
+\begin{figure*}[!t]
+\centering
+\begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{screenshots/06_storytelling_overview_saai.png}
+    \caption{Storytelling Dashboard top viewport (\texttt{http://localhost:8051}): Executive Seismic Situational Briefing card, Responsible-Use Notice, global filter bar, Daily SAAI trajectory, and Daily Swarm Peak chart.}
+    \label{fig:story_top}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{screenshots/07_storytelling_regions_agencies.png}
+    \caption{Storytelling Dashboard middle viewport: Global Significant Earthquake Epicenters map ($172\text{--}190$ events with USGS tsunami rings), Volume vs.\ Energy Paradox bars, and Focal Depth Regimes donut.}
+    \label{fig:story_map}
+\end{subfigure}
+
+\vspace{0.2cm}
+\begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{screenshots/07_02_storytelling_regions_agencies.png}
+    \caption{Storytelling Dashboard lower viewport: Top 15 Active Tectonic Regions ranked by event volume and alert posture, paired with the toggleable Monitoring Network / Cohort comparison panel.}
+    \label{fig:story_regions}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{screenshots/08_storytelling_filtered_view.png}
+    \caption{Synchronized Storytelling filter reactivity: restricting Alert Posture to \texttt{$\bullet$ Normal (< 1.0)} and Monitoring Network to \texttt{EMSC Euro-Med Archive} updates temporal charts and isolates 23 EMSC epicenters on the map.}
+    \label{fig:story_filtered}
+\end{subfigure}
+\caption{Live browser verification of the Seismic Hazard Storytelling Dashboard (\texttt{dashboard/storytelling\_app.py}) on port \texttt{:8051}.}
+\label{fig:story_evidence}
+\end{figure*}
+
+\subsection{Automated Verification Suite and Contract Validation}
+To guarantee deterministic reproducibility beyond visual inspection, we executed the standalone Gold contract validator (\texttt{python scripts/validate\_gold\_contract.py}) and the full 25-test \texttt{pytest} suite (\texttt{tests/test\_workshop4.py}, \texttt{tests/test\_gold\_w4.py}, and \texttt{tests/test\_workshop3.py} + core unit tests). All 25 automated tests and all contract invariants pass with a 100\% success rate (Table~\ref{tab:test_results}).
+
+\begin{table}[!t]
+\centering
+\caption{Automated Test Suite (25 Tests) and Gold Contract Verification Summary}
+\label{tab:test_results}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\columnwidth}{p{2.55cm} c c X}
+\toprule
+\textbf{Verification Module} & \textbf{Tests} & \textbf{Status} & \textbf{Scope \& Invariants Checked} \\
+\midrule
+\texttt{validate\_gold\_\allowbreak contract.py} & 6 groups & \texttt{PASS} & 13 Gov cols, 25 Story cols, volume ($4,314$) \& energy ($100.0\%$) conservation, WGS84 bounds, USGS tsunami booleans. \\
+\texttt{test\_workshop4.py} (G1) & 1 & \texttt{PASS} & Non-literal KPIs (\texttt{!= 568.0}), live/fallback quarantine status, energy conservation. \\
+\texttt{test\_workshop4.py} (G2) & 2 & \texttt{PASS} & HTTP 200 on \texttt{/}, \texttt{/\_dash-layout}, \texttt{/\_dash-\allowbreak dependencies} for both apps, plus empty-Gold graceful fallback. \\
+\texttt{test\_workshop4.py} (G3) & 2 & \texttt{PASS} & All 5 Governance \& 8 Storytelling pure figure builders on real and empty DataFrames. \\
+\texttt{test\_workshop4.py} (G4) & 1 & \texttt{PASS} & Dynamic narrative filter responsiveness, non-prediction disclaimer, zero banned jargon across DOM \& figures. \\
+\texttt{test\_workshop4.py} (G5) & 1 & \texttt{PASS} & Static AST \& regex audit of \texttt{dashboard/\allowbreak **/*.py} proving Golden Rules R1 (Gold-only) and R2 (app isolation). \\
+\texttt{test\_workshop4.py} (G6--G7) & 2 & \texttt{PASS} & Filename UTC timestamp sort over filesystem \texttt{mtime}, cache hit/reload, and \texttt{requirements.txt} manifest. \\
+\texttt{test\_gold\_w4.py} & 4 & \texttt{PASS} & Synthetic multi-source PySpark run, additive 25-col Gold schema, and offline \texttt{UNAVAILABLE} quarantine fallback. \\
+\texttt{test\_workshop3.py} \& core & 12 & \texttt{PASS} & Backward compatibility across multi-agency parsers, Haversine matching, watermarks, and Silver/Gold schemas. \\
+\bottomrule
+\end{tabularx}
+\end{table}
