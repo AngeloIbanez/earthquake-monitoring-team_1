@@ -83,6 +83,8 @@ services:
     environment:
       PYTHONPATH: /opt/airflow
       GOLD_DIR: /opt/airflow/datalake_gold
+      GOVERNANCE_HOST: 0.0.0.0
+      GOVERNANCE_PORT: "8050"
       DASH_HOST: 0.0.0.0
       DASH_PORT: "8050"
     volumes:
@@ -101,6 +103,8 @@ services:
     environment:
       PYTHONPATH: /opt/airflow
       GOLD_DIR: /opt/airflow/datalake_gold
+      STORYTELLING_HOST: 0.0.0.0
+      STORYTELLING_PORT: "8051"
       DASH_HOST: 0.0.0.0
       DASH_PORT: "8051"
     volumes:
