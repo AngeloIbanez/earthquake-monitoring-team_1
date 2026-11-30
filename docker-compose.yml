@@ -85,6 +85,8 @@ services:
       GOLD_DIR: /opt/airflow/datalake_gold
       DASH_HOST: 0.0.0.0
       DASH_PORT: "8050"
+      GOVERNANCE_HOST: 0.0.0.0
+      GOVERNANCE_PORT: "8050"
     volumes:
       - ./dashboard:/opt/airflow/dashboard
       - ./datalake_gold:/opt/airflow/datalake_gold:ro
@@ -103,6 +105,8 @@ services:
       GOLD_DIR: /opt/airflow/datalake_gold
       DASH_HOST: 0.0.0.0
       DASH_PORT: "8051"
+      STORYTELLING_HOST: 0.0.0.0
+      STORYTELLING_PORT: "8051"
     volumes:
       - ./dashboard:/opt/airflow/dashboard
       - ./datalake_gold:/opt/airflow/datalake_gold:ro
