@@ -3,7 +3,7 @@ Data models and canonical schemas for the Natural Hazard Monitoring System.
 """
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, Dict, Any
 
 @dataclass
@@ -67,7 +67,7 @@ class IngestionRunRecord:
     """Audit record for pipeline execution tracking."""
     source_id: str
     mode: str
-    started_at: datetime = field(default_factory=datetime.utcnow)
+    started_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     finished_at: Optional[datetime] = None
     status: str = "RUNNING"
     rows_in: int = 0
