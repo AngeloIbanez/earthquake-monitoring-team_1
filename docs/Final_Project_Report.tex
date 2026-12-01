@@ -1,0 +1,591 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=0.9in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage{listings}
+\usepackage{hyperref}
+
+\definecolor{navyblue}{RGB}{15,44,89}
+\definecolor{slatetext}{RGB}{71,85,105}
+\definecolor{codebg}{RGB}{248,250,252}
+\definecolor{warnamber}{RGB}{180,83,9}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=navyblue,
+    urlcolor=navyblue,
+    citecolor=navyblue,
+    pdftitle={Final Project Report: Earthquake Activity Monitoring System (Team 1)},
+    pdfauthor={Juan Cordoba, Mauricio Sanchez, Angelo Ibanez}
+}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slatetext!30},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textcolor{slatetext}{Data Analysis Programming (2026-II) --- Final Project Report}}
+\rhead{\small\textcolor{slatetext}{Team 1: Earthquake Activity Monitoring}}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% ======================================================================
+% TITLE PAGE
+% ======================================================================
+\begin{titlepage}
+\centering
+\vspace*{0.8cm}
+
+{\Large\bfseries\color{navyblue} UNIVERSIDAD DISTRITAL FRANCISCO JOS\'E DE CALDAS}\\[0.25cm]
+{\large School of Engineering --- Computer Engineering Program}\\[0.2cm]
+{\normalsize Course: Data Analysis Programming (\textit{Programaci\'on para An\'alisis de Datos}) --- Semester 2026-II}\\[0.2cm]
+{\normalsize Professor: Eng.\ Carlos Andr\'es Sierra, M.Sc.}
+
+\vspace{1.6cm}
+\rule{\textwidth}{1.5pt}\\[0.5cm]
+{\huge\bfseries\color{navyblue} Natural Hazard Monitoring Systems:\\[0.25cm]
+Earthquake Activity Monitoring System}\\[0.35cm]
+{\Large\color{slatetext} Final Project Technical Report --- Consolidation of Workshops \#1--\#4}\\[0.35cm]
+\rule{\textwidth}{1.5pt}
+
+\vspace{1.5cm}
+
+\begin{tabular}{ll}
+\toprule
+\textbf{Team Number} & Team \#1 (Earthquake Activity Monitoring) \\
+\textbf{Team Members} & Juan C\'ordoba (20211020097) \\
+                      & Mauricio S\'anchez (20212020045) \\
+                      & Angelo Ib\'a\~nez (20212020007) \\
+\textbf{Repository}   & \url{https://github.com/AngeloIbanez/earthquake-monitoring-team_1} \\
+\textbf{Release Tag}  & \texttt{v1.0-final} \\
+\textbf{Delivery Date}& November 30, 2026 \\
+\bottomrule
+\end{tabular}
+
+\vspace{1.8cm}
+
+\begin{minipage}{0.9\textwidth}
+\small\color{slatetext}
+\textbf{Abstract:} This report documents the end-to-end design, implementation, validation, and operationalization of Team~1's Earthquake Activity Monitoring System. Built across four progressive workshops, the platform integrates multi-format seismic telemetry from USGS, EMSC, and GDACS into a Dockerized hybrid architecture combining a Three-Layer Medallion Data Lakehouse (Apache Airflow 2.10.4 + PySpark \texttt{local[*]} + Snappy Parquet) with a 7-table canonical PostgreSQL~16 reconciliation engine and two audience-segregated Plotly Dash web applications (\texttt{:8050} Data Governance and \texttt{:8051} Seismic Hazard Storytelling). All ingestion pipelines satisfy idempotency, atomic high-water mark progression, JSONB quarantine auditing, 1-to-1 spatio-temporal cross-source event matching, and automated \texttt{pytest} verification (29/29 offline tests passing).
+\end{minipage}
+
+\vfill
+{\small Bogot\'a D.C., Colombia --- November 2026}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ======================================================================
+% SECTION 1: EXECUTIVE SUMMARY
+% ======================================================================
+\section{Executive Summary}
+
+Earthquakes are sudden, high-consequence geophysical hazards driven by the abrupt release of accumulated tectonic strain energy along lithospheric faults. Unlike hydrometeorological hazards, seismic ruptures cannot be predicted deterministically. Civil protection agencies and risk officers therefore rely on near-real-time detection, multi-catalog telemetry reconciliation, and quantitative anomaly indicators that distinguish routine micro-seismic swarms from high-energy crustal or subduction ruptures.
+
+Over the four-workshop lifecycle of the \textit{Natural Hazard Monitoring Systems} project, Team~1 designed, containerized, and validated a fully reproducible Earthquake Activity Monitoring System integrating four heterogeneous feeds from three authoritative international networks:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{USGS FDSN Event Web Service} (\texttt{usgs\_fdsn}, GeoJSON REST API) for multi-year historical archives.
+    \item \textbf{EMSC Seismic Portal FDSN Web Service} (\texttt{emsc\_fdsn}, JSON REST API) for independent Euro-Mediterranean and global archival cross-verification.
+    \item \textbf{USGS Real-Time GeoJSON Summary Feed} (\texttt{usgs\_realtime}, rolling GeoJSON feed) for continuous operational polling.
+    \item \textbf{GDACS Disaster Alert Feed} (\texttt{gdacs\_realtime}, RSS 2.0 XML feed) for humanitarian alert-level monitoring.
+\end{itemize}
+
+The final \texttt{v1.0-final} release delivers:
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Contract-Compliant CLI Worker (\texttt{ingest.py}):} Supports \texttt{--mode historical}, \texttt{--mode incremental}, and \texttt{--mode status}, featuring monthly partitioning with recursive temporal bisection, exponential backoff retries, atomic high-water mark advancement, SHA-256 revision hashing, JSONB quarantine (\texttt{rejected\_record}), and transitive cross-source event grouping (\texttt{event\_group}).
+    \item \textbf{Dockerized Orchestration \& Medallion Lakehouse:} A six-service Docker Compose stack (\texttt{postgres}, \texttt{airflow-init}, \texttt{airflow-webserver}, \texttt{airflow-scheduler}, \texttt{dashboard-governance}, \texttt{dashboard-storytelling}) executing scheduled Bronze extraction, Silver curation/validation, and cooldown-gated PySpark (\texttt{local[*]}) Gold aggregation.
+    \item \textbf{Decoupled Presentation Tier:} Two strictly isolated Plotly Dash applications consuming exclusively timestamped Gold Parquet snapshots---a technical \textit{Data Governance Dashboard} on \texttt{http://localhost:8050} and a zero-jargon \textit{Seismic Hazard Storytelling Dashboard} on \texttt{http://localhost:8051} tailored for Chief Seismic Risk Officer Dr.~Elena Vance.
+    \item \textbf{Reproducible Quality Assurance:} Automated contract validation (\texttt{scripts/validate\_gold\_contract.py}) and 29 offline \texttt{pytest} unit and integration tests passing at 100\%.
+\end{enumerate}
+
+% ======================================================================
+% SECTION 2: HAZARD DEFINITION AND FUNCTIONAL USER
+% ======================================================================
+\section{Hazard Definition and Functional User}
+
+\subsection{Seismic Physics and Focal Depth Attenuation}
+Earthquake ruptures obey Reid's Elastic Rebound Theory (1910): tectonic plate motion accumulates elastic shear strain along locked faults until shear stress $\tau$ exceeds Coulomb frictional yield strength ($\tau_c = c + \mu_f(\sigma_n - P_f)$). Dynamic rupture propagates at $v_r \approx 0.7\text{--}0.9\,v_s$, radiating four wave modes: primary compressional $P$-waves ($v_p \approx 5.5\text{--}8.0\text{ km/s}$), secondary shear $S$-waves ($v_s \approx 3.0\text{--}4.5\text{ km/s}$, carrying higher kinetic energy), and crustal surface waves (Rayleigh and Love waves, attenuating geometrically as $1/\sqrt{r}$).
+
+A strict distinction is maintained between the 3D \textbf{hypocenter} $(x_0, y_0, z_0)$ where rupture nucleates and the 2D \textbf{epicenter} $(x_0, y_0, 0)$ projected onto the WGS84 reference geoid. Peak Ground Acceleration (PGA) at the surface depends critically on hypocentral distance $R_{\text{hyp}} = \sqrt{\Delta^2 + z_0^2}$ and anelastic damping ($e^{-\omega R / 2vQ}$). Consequently, our domain model classifies focal depth $z_0$ into three regimes:
+\begin{itemize}[leftmargin=*, itemsep=1pt]
+    \item \textbf{Shallow ($0 \le z_0 \le 70\text{ km}$):} Minimal crustal attenuation, highest surface PGA, localized structural damage, and submarine tsunami generation potential.
+    \item \textbf{Intermediate ($70 < z_0 \le 300\text{ km}$):} Wadati-Benioff subduction slab events with broader regional dispersal and moderate surface intensity.
+    \item \textbf{Deep ($z_0 > 300\text{ km}$, up to $700\text{ km}$):} Mantle transition zone ruptures experiencing severe anelastic attenuation and minimal catastrophic surface hazard.
+\end{itemize}
+
+\subsection{Severity Scales and Gutenberg-Richter Energy}
+Seismic catalogs mix narrow-band empirical scales ($M_L$ Richter Local, $m_b$ Body-Wave at $T \approx 1\text{ s}$, $M_s$ Surface-Wave at $T \approx 20\text{ s}$) with Moment Magnitude ($M_w = \frac{2}{3}\log_{10}(M_0) - 6.07$, where $M_0 = \mu A \bar{D}$). While $m_b$ saturates above $M \approx 6.0\text{--}6.5$ and $M_L$ saturates near $6.5$, $M_w$ never saturates. To preserve provenance while enabling unified energy analytics, our canonical schema stores both the raw magnitude (\texttt{severity}) and native scale (\texttt{severity\_unit}), and computes radiated seismic energy via the Gutenberg-Richter energy-magnitude relation:
+\begin{equation}
+    E = 10^{4.8 + 1.5 M}\; [\text{Joules}] \iff \log_{10} E = 4.8 + 1.5 M.
+    \label{eq:gr_energy}
+\end{equation}
+
+\subsection{Geographic Scope and Functional User Persona}
+Because USGS FDSN, EMSC FDSN, and GDACS provide worldwide coverage, the geographic scope of the system is \textbf{global} ($\text{latitude} \in [-90^\circ, 90^\circ]$, $\text{longitude} \in [-180^\circ, 180^\circ]$), while explicitly documenting regional micro-seismic sensitivity biases (dense U.S.\ station coverage down to $M < 0$ in USGS Real-Time versus $M \ge 2.5$ / $4.5$ global thresholds).
+
+Our primary functional user is \textbf{Dr.~Elena Vance, Chief Seismic Risk Officer} for Civil Protection and Emergency Preparedness. She requires rapid distinction between high-count micro-seismic swarms and genuinely anomalous energy releases, cross-agency corroboration for major ruptures, and shallow-depth / tsunami bulletin awareness---without exposure to raw engineering jargon. Table~\ref{tab:user_stories} summarizes her MoSCoW-prioritized user stories (\texttt{US-01}--\texttt{US-06}).
+
+\begin{table}[H]
+\centering
+\caption{Functional User Stories (Dr.~Elena Vance) and MoSCoW Prioritization}
+\label{tab:user_stories}
+\footnotesize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{l l X l}
+\toprule
+\textbf{ID} & \textbf{Priority} & \textbf{User Story Requirement} & \textbf{Dashboard Realization} \\
+\midrule
+\texttt{US-01} & Must Have & Distinguish routine micro-tremors from high-energy ruptures across magnitude classes. & Volume vs.\ Energy Paradox Panel (A-Left) \\
+\texttt{US-02} & Must Have & Compare historical baseline seismicity against current rolling activity across agencies. & Network \& Historical/Current Panel (E) \\
+\texttt{US-03} & Must Have & Detect anomalous seismic days using a reproducible frequency + energy index. & Daily SAAI \& Swarm Trajectory (B, C) \\
+\texttt{US-04} & Should Have & Communicate total radiated energy share without misleading raw count spikes. & Executive Briefing Card \& Energy \% \\
+\texttt{US-05} & Must Have & Identify active tectonic hotspots and shallow-focus epicenters on a global map. & Epicenter Map (F) \& Top 15 Regions (D) \\
+\texttt{US-06} & Should Have & Track focal depth attenuation regimes and agency-issued tsunami evaluations. & Depth Donut (A-Right) \& Tsunami Rings \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ======================================================================
+% SECTION 3: DATA SOURCES AND LICENSES
+% ======================================================================
+\section{Data Sources and Licenses}
+
+All external endpoints are configured declaratively in \texttt{config/sources.yaml} with zero hardcoded credentials (\texttt{auth\_required: false}). During Workshop~\#1 verification, the legacy GDACS GeoJSON REST endpoint returned HTTP~404; accordingly, the system integrates GDACS's operational RSS 2.0 XML feed (\texttt{rss\_24h.xml}) and filters for earthquake items (\texttt{eventtype == "EQ"}) post-fetch. Table~\ref{tab:sources} details all four sources.
+
+\begin{table}[H]
+\centering
+\caption{Catalog of Integrated Seismic Data Sources (\texttt{config/sources.yaml})}
+\label{tab:sources}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{p{2.1cm} p{2.5cm} p{1.6cm} p{1.8cm} p{2.2cm} X}
+\toprule
+\textbf{Source ID} & \textbf{Institution} & \textbf{Mode / Format} & \textbf{Rate Limit / Cap} & \textbf{Watermark / Window} & \textbf{Endpoint \& License} \\
+\midrule
+\texttt{usgs\_fdsn} & USGS (NEIC) & Historical / GeoJSON & 20,000 rec/req; 60 req/min & Monthly + recursive bisection & \texttt{earthquake.usgs.gov/fdsnws/event/1/query} --- Public Domain (U.S.\ Gov.\ Work) \\
+\texttt{emsc\_fdsn} & EMSC Seismic Portal & Historical / JSON & 10,000 rec/req; 30 req/min & Monthly + recursive bisection & \texttt{www.seismicportal.eu/fdsnws/event/1/query} --- Open Data (EMSC ToU) \\
+\texttt{usgs\_realtime} & USGS & Incremental / GeoJSON & Polled every 300s (5m) & \texttt{properties.updated}; 24h overlap & \texttt{.../feed/v1.0/summary/all\_day.geojson} --- Public Domain \\
+\texttt{gdacs\_realtime} & GDACS (EU JRC) & Incremental / RSS 2.0 XML & Polled every 900s (15m) & \texttt{gdacs:fromdate} (RFC-822); 48h overlap & \texttt{www.gdacs.org/xml/rss\_24h.xml} --- Open Access (GDACS Attribution) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ======================================================================
+% SECTION 4: SYSTEM ARCHITECTURE & EVOLUTION ACROSS WORKSHOPS 1-4
+% ======================================================================
+\section{System Architecture \& Evolution Across Workshops 1--4}
+
+\subsection{Containerized Hybrid Lakehouse Architecture}
+The production system combines a \textbf{Three-Layer Medallion Data Lakehouse} (\texttt{datalake\_bronze/}, \texttt{datalake\_silver/}, \texttt{datalake\_gold/}) with a \textbf{7-Table Canonical PostgreSQL~16 Database} (\texttt{earthquakes\_ud} on host port \texttt{5440}), orchestrated via Docker Compose (\texttt{docker-compose.yml}). Fig.~\ref{fig:e2e_arch} depicts the complete end-to-end topology.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.55cm and 0.95cm,
+    box/.style={rectangle, draw=black, thick, rounded corners=3pt, minimum width=2.65cm, minimum height=0.95cm, align=center, font=\footnotesize\sffamily, fill=white, text=black},
+    layer/.style={rectangle, draw=navyblue, dashed, thick, rounded corners=5pt, inner sep=6pt},
+    arrow/.style={-{Stealth[length=2.1mm, width=1.5mm]}, thick, draw=black}
+]
+\node[box, fill=blue!8] (s1) {\textbf{USGS Feeds}\\Archival FDSN \&\\Real-Time GeoJSON};
+\node[box, fill=blue!8, below=0.32cm of s1] (s2) {\textbf{EMSC Portal}\\Euro-Med \& Global\\FDSN JSON};
+\node[box, fill=blue!8, below=0.32cm of s2] (s3) {\textbf{GDACS Alerts}\\24h Humanitarian\\RSS XML};
+
+\node[box, fill=orange!15, right=0.95cm of s1] (bdag) {\textbf{Bronze DAG \& CLI}\\Every 15 min / \texttt{ingest.py}\\Multi-Source Poll};
+\node[box, fill=orange!8, below=0.32cm of bdag] (bstore) {\textbf{Raw Landing Zone}\\Immutable JSON/XML\\(\texttt{datalake\_bronze/})};
+
+\node[box, fill=cyan!15, right=0.95cm of bdag] (sdag) {\textbf{Silver DAG}\\Validation, Hashing,\\Energy \& Cooldown Gate};
+\node[box, fill=cyan!12, below=0.32cm of sdag] (sparquet) {\textbf{Silver Parquet Lake}\\Snappy Columnar\\(\texttt{TIMESTAMP\_MICROS})};
+\node[box, fill=green!12, below=0.32cm of sparquet] (pg) {\textbf{PostgreSQL 16 (:5440)}\\7 Canonical Tables\\Quarantine \& \texttt{event\_group}};
+
+\node[box, fill=yellow!18, right=1.05cm of sdag] (gdag) {\textbf{Gold PySpark DAG}\\Cooldown-Gated Trigger\\OpenJDK 17 \texttt{local[*]}};
+\node[box, fill=yellow!10, below=0.32cm of gdag] (ggov) {\textbf{Governance Parquet}\\128 Rows $\times$ 13 Cols\\6 KPI Categories};
+\node[box, fill=purple!12, below=0.32cm of ggov] (gstory) {\textbf{Storytelling Parquet}\\282 Rows $\times$ 25 Cols\\7 Analytical Slices};
+
+\node[box, fill=teal!14, right=1.15cm of gdag] (loader) {\textbf{Gold Contract Loader}\\\texttt{gold\_loader.py}\\UTC Sort \& Cache};
+\node[box, fill=teal!20, below=0.32cm of loader] (dgov) {\textbf{Governance Dash App}\\Port \texttt{:8050} (Engineers)\\7 KPIs $\cdot$ 5 Charts $\cdot$ Table};
+\node[box, fill=red!12, below=0.32cm of dgov] (dstory) {\textbf{Storytelling Dash App}\\Port \texttt{:8051} (Dr.\ Vance)\\Briefing $\cdot$ Map $\cdot$ 7 Charts};
+
+\draw[arrow] (s1) -- (bdag);
+\draw[arrow] (s2.east) -| ([xshift=-0.4cm]bdag.west) -- (bdag.west);
+\draw[arrow] (s3.east) -| ([xshift=-0.4cm]bdag.west) -- (bdag.west);
+\draw[arrow] (bdag) -- (bstore);
+\draw[arrow] (bstore.east) -| ([xshift=-0.4cm]sdag.west) -- (sdag.west);
+\draw[arrow] (sdag) -- (sparquet);
+\draw[arrow] (sparquet) -- (pg);
+\draw[arrow] (sdag) -- node[above, font=\scriptsize\sffamily]{Trigger} (gdag);
+\draw[arrow] (sparquet.east) -| ([xshift=-0.42cm]gdag.west) -- (gdag.west);
+\draw[arrow] (pg.east) -| ([xshift=-0.42cm]gdag.west) -- (gdag.west);
+\draw[arrow] (gdag) -- (ggov);
+\draw[arrow] (ggov) -- (gstory);
+\draw[arrow] (ggov.east) -| ([xshift=-0.45cm]loader.west) -- (loader.west);
+\draw[arrow] (gstory.east) -| ([xshift=-0.45cm]loader.west) -- (loader.west);
+\draw[arrow] (loader) -- (dgov);
+\draw[arrow] (dgov) -- (dstory);
+
+\begin{scope}[on background layer]
+\node[layer, fit=(s1)(s2)(s3), label={[font=\scriptsize\bfseries\sffamily, text=navyblue]above:1. Seismic Agencies}] {};
+\node[layer, fit=(bdag)(bstore), label={[font=\scriptsize\bfseries\sffamily, text=navyblue]above:2. Bronze Layer}] {};
+\node[layer, fit=(sdag)(sparquet)(pg), label={[font=\scriptsize\bfseries\sffamily, text=navyblue]above:3. Silver \& PostgreSQL}] {};
+\node[layer, fit=(gdag)(ggov)(gstory), label={[font=\scriptsize\bfseries\sffamily, text=navyblue]above:4. Gold Layer (PySpark)}] {};
+\node[layer, fit=(loader)(dgov)(dstory), label={[font=\scriptsize\bfseries\sffamily, text=navyblue]above:5. Presentation Tier}] {};
+\end{scope}
+\end{tikzpicture}%
+}
+\caption{End-to-end architecture of the Earthquake Activity Monitoring System (\texttt{v1.0-final}).}
+\label{fig:e2e_arch}
+\end{figure}
+
+\subsection{Pipeline Evolution Across Workshops 1--4}
+Table~\ref{tab:evolution} documents how each architectural tier matured from initial source discovery in Workshop~\#1 to the production-ready \texttt{v1.0-final} release.
+
+\begin{table}[H]
+\centering
+\caption{Architectural and Engineering Evolution Across Workshops \#1--\#4}
+\label{tab:evolution}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{p{1.9cm} p{3.0cm} p{3.4cm} p{3.4cm} X}
+\toprule
+\textbf{Dimension} & \textbf{Workshop \#1} & \textbf{Workshop \#2} & \textbf{Workshop \#3} & \textbf{Workshop \#4 \& Final} \\
+\midrule
+\textbf{Sources \& Extraction} & Sample capture; two-poll eviction proof; GDACS XML pivot. & Single-source USGS Airflow Bronze DAG. & Multi-source USGS, EMSC, GDACS; monthly partitioning + bisection + backoff. & Synchronized 15-min Bronze polling across all feeds. \\
+\textbf{Validation \& Quarantine} & Null/range policy defined in mapping table. & Coerced missing values to 0; dropped silently. & Strict bounds gate + \texttt{rejected\_record} JSONB + SHA-256 hash. & Live quarantine count queried by Gold with \texttt{UNAVAILABLE} fallback. \\
+\textbf{Persistence \& Lakehouse} & Conceptual 7-table ERD designed. & Single flat PostgreSQL table + Silver Parquet. & Full 7-table schema (\texttt{sql/schema.sql}); \texttt{TIMESTAMP\_MICROS} Parquet; PySpark Gold. & Additive 25-col Storytelling Gold + 13-col Governance Gold contract. \\
+\textbf{Event Matching} & Haversine + $\Delta t$ rule formulated. & Prototype unit tests only. & 1-to-1 greedy NN + Union-Find into \texttt{event\_group}. & Dynamic matching computed in Gold (764 pairs / 702 groups). \\
+\textbf{Presentation \& QA} & Persona \& MoSCoW stories defined. & Notebook profiling only. & Static Matplotlib/Seaborn figures; 12 tests. & Two Dash apps (\texttt{:8050}, \texttt{:8051}), cooldown DAG, 29 offline tests. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ======================================================================
+% SECTION 5: CANONICAL DATA MODEL & COMPLETE DATA DICTIONARY
+% ======================================================================
+\section{Canonical Data Model \& Complete Data Dictionary}
+
+The canonical PostgreSQL~16 schema (\texttt{sql/schema.sql}) implements all seven entities mandated by the course technical contract: \texttt{source} (catalog), \texttt{ingestion\_run} (execution audit), \texttt{ingestion\_state} (high-water marks), \texttt{event} (canonical observations), \texttt{earthquake} (domain specialization), \texttt{event\_group} (cross-source linkage), and \texttt{rejected\_record} (JSONB quarantine). Indexes on \texttt{event(timestamp)}, \texttt{event(latitude, longitude)}, and \texttt{earthquake(depth\_km)} accelerate temporal and geospatial queries. Table~\ref{tab:data_dictionary} provides the complete column-level data dictionary.
+
+\begin{longtable}{p{2.1cm} p{2.2cm} p{2.2cm} p{1.1cm} p{1.3cm} p{5.5cm}}
+\caption{Complete Canonical Data Dictionary (\texttt{sql/schema.sql})} \label{tab:data_dictionary} \\
+\toprule
+\textbf{Table} & \textbf{Column} & \textbf{Type} & \textbf{Unit} & \textbf{Nullable} & \textbf{Description \& Source Mapping} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Table} & \textbf{Column} & \textbf{Type} & \textbf{Unit} & \textbf{Nullable} & \textbf{Description \& Source Mapping} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{6}{r}{\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+\texttt{source} & \texttt{source\_id} & \texttt{VARCHAR(50)} & --- & No (PK) & Unique source key (\texttt{usgs\_fdsn}, \texttt{emsc\_fdsn}, \texttt{usgs\_realtime}, \texttt{gdacs\_realtime}). \\
+\texttt{source} & \texttt{name} & \texttt{VARCHAR(150)} & --- & No & Institutional name from \texttt{config/sources.yaml}. \\
+\texttt{source} & \texttt{url} & \texttt{VARCHAR(255)} & --- & No & Authoritative API or RSS feed URL. \\
+\texttt{source} & \texttt{format} & \texttt{VARCHAR(20)} & --- & No & Payload format (\texttt{geojson}, \texttt{json}, \texttt{xml-rss2}). \\
+\texttt{source} & \texttt{license} & \texttt{VARCHAR(100)} & --- & Yes & Attribution and terms of use. \\
+\midrule
+\texttt{ingestion\_run} & \texttt{run\_id} & \texttt{SERIAL} & --- & No (PK) & Auto-incrementing execution audit ID. \\
+\texttt{ingestion\_run} & \texttt{source\_id} & \texttt{VARCHAR(50)} & --- & Yes (FK) & References \texttt{source(source\_id)}. \\
+\texttt{ingestion\_run} & \texttt{mode} & \texttt{VARCHAR(20)} & --- & Yes & \texttt{'historical'} or \texttt{'incremental'}. \\
+\texttt{ingestion\_run} & \texttt{started\_at} & \texttt{TIMESTAMPTZ} & UTC & No & Execution start timestamp. \\
+\texttt{ingestion\_run} & \texttt{finished\_at} & \texttt{TIMESTAMPTZ} & UTC & Yes & Completion/failure timestamp. \\
+\texttt{ingestion\_run} & \texttt{status} & \texttt{VARCHAR(20)} & --- & Yes & \texttt{'RUNNING'}, \texttt{'SUCCESS'}, or \texttt{'FAILED'}. \\
+\texttt{ingestion\_run} & \texttt{rows\_in} & \texttt{INTEGER} & rows & Yes & Total raw records parsed in run. \\
+\texttt{ingestion\_run} & \texttt{rows\_new} & \texttt{INTEGER} & rows & Yes & New canonical events inserted (0 on idempotent re-run). \\
+\texttt{ingestion\_run} & \texttt{rows\_rejected} & \texttt{INTEGER} & rows & Yes & Records routed to \texttt{rejected\_record}. \\
+\midrule
+\texttt{ingestion\_state} & \texttt{source\_id} & \texttt{VARCHAR(50)} & --- & No (PK,FK) & References \texttt{source(source\_id)}. \\
+\texttt{ingestion\_state} & \texttt{watermark} & \texttt{VARCHAR(100)} & ISO-8601 & No & High-water mark timestamp (latest \texttt{updated\_at}/\texttt{timestamp}). \\
+\texttt{ingestion\_state} & \texttt{last\_success} & \texttt{TIMESTAMPTZ} & UTC & No & Timestamp of last committed ingestion run. \\
+\midrule
+\texttt{event} & \texttt{event\_id} & \texttt{VARCHAR(100)} & --- & No (PK) & \texttt{\{source\_id\}\_\{raw\_id\}} (USGS \texttt{id}, EMSC \texttt{source\_id}, GDACS \texttt{eventid}). \\
+\texttt{event} & \texttt{source\_id} & \texttt{VARCHAR(50)} & --- & No (FK) & Originating source key. \\
+\texttt{event} & \texttt{event\_type} & \texttt{VARCHAR(50)} & --- & No & Default \texttt{'earthquake'}. \\
+\texttt{event} & \texttt{timestamp} & \texttt{TIMESTAMPTZ} & UTC & No & Origin time: USGS epoch ms, EMSC ISO-8601, GDACS RFC-822 $\rightarrow$ UTC. \\
+\texttt{event} & \texttt{latitude} & \texttt{DOUBLE PREC.} & deg & No & WGS84 latitude $[-90.0, 90.0]$; \texttt{coords[1]} or \texttt{georss:point[0]}. \\
+\texttt{event} & \texttt{longitude} & \texttt{DOUBLE PREC.} & deg & No & WGS84 longitude $[-180.0, 180.0]$; \texttt{coords[0]} or \texttt{georss:point[1]}. \\
+\texttt{event} & \texttt{severity} & \texttt{DOUBLE PREC.} & mag & No & Magnitude $[-1.0, 10.0]$; USGS/EMSC \texttt{mag}, GDACS regex on \texttt{severity}. \\
+\texttt{event} & \texttt{severity\_unit} & \texttt{VARCHAR(20)} & scale & No & Lowercase scale (\texttt{mww}, \texttt{mb}, \texttt{ml}, \texttt{mw}, \texttt{unk}). \\
+\texttt{event} & \texttt{raw\_reference} & \texttt{TEXT} & URI+hash & Yes & Source URL + 16-char SHA-256 content hash (\texttt{\#sha256=...}). \\
+\texttt{event} & \texttt{updated\_at} & \texttt{TIMESTAMPTZ} & UTC & No & Upstream revision time or system upsert timestamp. \\
+\midrule
+\texttt{earthquake} & \texttt{event\_id} & \texttt{VARCHAR(100)} & --- & No (PK,FK) & References \texttt{event(event\_id) ON DELETE CASCADE}. \\
+\texttt{earthquake} & \texttt{depth\_km} & \texttt{DOUBLE PREC.} & km & Yes & Focal depth $[-5.0, 800.0]$ km; \texttt{NULL} if out-of-range/unparseable. \\
+\texttt{earthquake} & \texttt{magnitude\_type} & \texttt{VARCHAR(20)} & scale & Yes & Native instrument scale (\texttt{mww}, \texttt{mb}, \texttt{ml}, \texttt{md}). \\
+\texttt{earthquake} & \texttt{place} & \texttt{TEXT} & text & Yes & Geographic descriptor (\texttt{place}, \texttt{flynn\_region}, or GDACS \texttt{title}). \\
+\texttt{earthquake} & \texttt{tsunami\_flag} & \texttt{BOOLEAN} & bool & Yes & \texttt{TRUE} if USGS \texttt{tsunami==1} or GDACS \texttt{calculationtype=='tsunami'}. \\
+\midrule
+\texttt{event\_group} & \texttt{group\_id} & \texttt{VARCHAR(100)} & --- & No (PK) & Canonical group ID (\texttt{grp\_<sorted\_min\_event\_id>}). \\
+\texttt{event\_group} & \texttt{event\_id} & \texttt{VARCHAR(100)} & --- & No (PK,FK) & References \texttt{event(event\_id)}. \\
+\midrule
+\texttt{rejected\_record} & \texttt{rejected\_id} & \texttt{SERIAL} & --- & No (PK) & Auto-incrementing quarantine record ID. \\
+\texttt{rejected\_record} & \texttt{run\_id} & \texttt{INTEGER} & --- & Yes (FK) & References \texttt{ingestion\_run(run\_id)}. \\
+\texttt{rejected\_record} & \texttt{source\_id} & \texttt{VARCHAR(50)} & --- & Yes (FK) & References \texttt{source(source\_id)}. \\
+\texttt{rejected\_record} & \texttt{reason} & \texttt{TEXT} & --- & No & Machine-readable validation failure reason. \\
+\texttt{rejected\_record} & \texttt{payload} & \texttt{JSONB} & JSON & No & Full raw offending record for post-mortem audit. \\
+\texttt{rejected\_record} & \texttt{rejected\_at} & \texttt{TIMESTAMPTZ} & UTC & Yes & Quarantine insertion timestamp. \\
+\end{longtable}
+
+% ======================================================================
+% SECTION 6: HISTORICAL AND INCREMENTAL INGESTION DESIGN
+% ======================================================================
+\section{Historical and Incremental Ingestion Design}
+
+\subsection{CLI Contract and Execution Modes}
+The ingestion worker (\texttt{ingest.py}) strictly implements the required CLI contract:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \texttt{python ingest.py --mode historical [--start YYYY-MM-DD --end YYYY-MM-DD]}: Executes bulk ingestion for \texttt{usgs\_fdsn} and \texttt{emsc\_fdsn}, preserving raw payloads in \texttt{data/raw/\{source\}\_\{YYYYMMDD\}\_\{HHMMSS\}.ext}.
+    \item \texttt{python ingest.py --mode incremental}: Polls \texttt{usgs\_realtime} and \texttt{gdacs\_realtime}, filtering against stored watermarks with overlap windows.
+    \item \texttt{python ingest.py --mode status}: Reports canonical table row counts (\texttt{event}, \texttt{earthquake}, \texttt{event\_group}, \texttt{rejected\_record}, \texttt{source}, \texttt{ingestion\_run}, \texttt{ingestion\_state}), per-source min/max timestamp ranges, watermarks, and the last 10 runs.
+\end{itemize}
+
+\subsection{Temporal Bisection, Retries, and Atomic Watermarks}
+In \texttt{src/extractors.py}, historical extraction partitions $[t_{\text{start}}, t_{\text{end}}]$ into monthly windows to respect USGS (20,000-record) and EMSC (10,000-record) API caps. If a dense aftershock sequence saturates the cap or triggers HTTP~400, \texttt{fetch\_historical\_source} recursively bisects the date interval until all records fit within a single response. Transient HTTP~429 and 5xx errors trigger exponential backoff retries ($2^k\text{ s}$), while EMSC HTTP~204 (empty window) is handled gracefully as zero records.
+
+During Workshop~\#1's two-poll experiment, two polls 78~minutes apart on \texttt{all\_hour.geojson} yielded zero overlap ($|P_1 \cap P_2| = 0$), and FDSN queries proved that USGS revises magnitudes and ShakeMap products in place (+24.7~min to +62.4~min post-origin). Consequently, \texttt{ingest.py} tracks \texttt{properties.updated} using a \textbf{24-hour overlap window} for USGS and a \textbf{48-hour overlap window} for GDACS (\texttt{\_filter\_by\_watermark\_window}). Upserts use \texttt{ON CONFLICT (event\_id) DO UPDATE}, and \texttt{update\_watermark} executes inside the same PostgreSQL transaction as the event upsert: if \texttt{conn.commit()} fails, \texttt{conn.rollback()} reverts both data and watermark, and \texttt{ingestion\_run} is recorded as \texttt{FAILED}.
+
+% ======================================================================
+% SECTION 7: DATA-QUALITY REPORT & QUARANTINE STRATEGY
+% ======================================================================
+\section{Data-Quality Report \& Quarantine Strategy}
+
+Auditing real multi-agency payloads across Silver partitions ($N = 3,808$ unique events in Workshop~\#3; $4,314$ unique events across $13,870$ raw snapshot rows in Workshop~\#4) uncovered five concrete data-quality anomalies, summarized in Table~\ref{tab:dq_findings} and illustrated in Fig.~\ref{fig:silver_quality}.
+
+\begin{table}[H]
+\centering
+\caption{Observed Real-Data Quality Anomalies, Impact, and Resolution Strategy}
+\label{tab:dq_findings}
+\footnotesize
+\renewcommand{\arraystretch}{1.14}
+\begin{tabularx}{\textwidth}{p{2.4cm} p{2.3cm} p{2.7cm} X}
+\toprule
+\textbf{Anomaly} & \textbf{Affected Field(s)} & \textbf{Observed Prevalence} & \textbf{Resolution \& Governance Metric} \\
+\midrule
+\textbf{1. Missing Real-Time Magnitudes} & \texttt{severity} (\texttt{mag}) & 3 of 1,764 USGS RT rows (0.17\%) & Replaced silent 0-coercion with \texttt{CanonicalEvent.validate()} routing nulls to \texttt{rejected\_record} (\texttt{missing\_severity}). \\
+\textbf{2. Default 10~km Depth Pinning} & \texttt{depth\_km} & 31.70\% in W3; 37.18\% (1,604/4,314) in W4 (95.3\% EMSC) & Retained as valid teleseismic sentinel; added \texttt{depth\_km\_pinned\_default\_10km} KPI (25\% SLA) and \texttt{is\_pinned\_depth} flag. \\
+\textbf{3. Negative \& Extreme Depths / Energy} & \texttt{depth\_km}, \texttt{energy\_joules} & Depth IQR: 19.52\%; Linear Energy IQR: 14.35\%; $\log_{10}E$: 0.00\% & Cleared unphysical depths ($<-5$ or $>800\text{ km}$) to \texttt{NULL}; preserved valid deep subduction ($626.5\text{ km}$) and $M\,6.8$ extremes; standardized on $\log_{10}E$. \\
+\textbf{4. Place String Asymmetry} & \texttt{place} & EMSC: 20.2 chars; USGS: 27.6--29.3; GDACS: 112.0 (97--134) & Trimmed whitespace, filled missing values with \texttt{"Unknown Location"}, normalized region extraction, and tracked per-agency text length KPIs. \\
+\textbf{5. Rolling Snapshot Overlap} & \texttt{event\_id} & 9,556 dup rows (68.90\%) across 18 Silver files & Deduplicated by \texttt{event\_id} keeping latest snapshot; enforced SQL \texttt{ON CONFLICT DO UPDATE}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../workshop_3/figures/fig1_silver_quality_findings.png}
+\caption{Empirical Silver-layer data quality diagnostics ($N = 3,808$ unique events): (a)~default $10.0\text{ km}$ depth pinning by agency; (b)~Tukey IQR and $|Z|>3$ outlier rates; (c)~location string length distributions; and (d)~multimodal $\log_{10} E$ distribution.}
+\label{fig:silver_quality}
+\end{figure}
+
+% ======================================================================
+% SECTION 8: EVENT IDENTIFICATION AND CROSS-SOURCE INTEGRATION
+% ======================================================================
+\section{Event Identification and Cross-Source Integration}
+
+Because USGS, EMSC, and GDACS independently locate the same physical earthquake using different seismic station geometries and crustal velocity models (e.g., AK135, Kennett et al., 1995), a single rupture appears with slight origin-time ($\Delta t$) and epicenter ($\Delta d$) offsets. Naive window matching on our historical sample produced 679 candidate pairs with \textbf{72 1-to-N collisions} during earthquake swarms.
+
+In \texttt{src/matching.py}, we implemented a two-stage reconciliation algorithm:
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Pairwise Spatio-Temporal Nearest-Neighbor Assignment:} Candidate cross-agency pairs within $\Delta d \le 100\text{ km}$ (Haversine distance on Earth radius $R = 6,371\text{ km}$) and $\Delta t \le 900\text{ s}$ ($15\text{ min}$) are scored by the normalized dimensionless cost:
+    \begin{equation}
+        D = \sqrt{\left(\frac{\Delta d}{100\,\text{km}}\right)^2 + \left(\frac{\Delta t}{900\,\text{s}}\right)^2}.
+        \label{eq:st_cost}
+    \end{equation}
+    Sorting candidates by ascending $D$ and greedily assigning 1-to-1 pairs eliminates 100\% of swarm collisions. Intra-agency pairs sharing the same agency prefix (e.g., \texttt{usgs\_fdsn} and \texttt{usgs\_realtime}) are excluded from cross-source pairing.
+    \item \textbf{Transitive Union-Find Grouping (\texttt{event\_group}):} Disjoint-set clustering merges three-way detections (USGS + EMSC + GDACS) into a deterministic \texttt{group\_id} (\texttt{grp\_<min\_event\_id>}).
+\end{enumerate}
+
+Across 3,305 database events in Workshop~\#3, this reconciled 1,274 detections into 637 groups (median $\Delta t = 0.47\text{ s}$, median $\Delta d = 6.33\text{ km}$). In the expanded Workshop~\#4 corpus (4,314 unique events), dynamic matching reconciled \textbf{764 cross-source pairs} into \textbf{702 event groups} (671 two-way and 31 three-way groups).
+
+% ======================================================================
+% SECTION 9: ANALYTICAL METHODS AND HAZARD INDICATOR (SAAI)
+% ======================================================================
+\section{Analytical Methods and Hazard Indicator (SAAI)}
+
+\subsection{Formulation and Parameterization}
+Raw daily earthquake counts are heavily biased toward dense local micro-seismic networks (e.g., Milford, Utah and The Geysers, CA). To surface genuine tectonic escalations, the Gold layer (\texttt{src/gold\_pyspark.py}) computes the daily \textbf{Seismic Activity Anomaly Index (SAAI)}, combining standardized daily event frequency $Z_N(t)$ (40\% weight) and standardized daily logarithmic radiated energy $Z_E(t)$ (60\% weight):
+\begin{equation}
+    \text{SAAI}(t) = 0.4 \left(\frac{N_t - \mu_N}{\sigma_N}\right) + 0.6 \left(\frac{\log_{10} E_t - \mu_E}{\sigma_E}\right),
+    \label{eq:saai}
+\end{equation}
+where $E_t = \sum_{i \in t} 10^{4.8 + 1.5 M_i}$ and $(\mu, \sigma)$ are computed across all observed UTC days in the corpus. Days are classified into four operational alert tiers: \textbf{Normal} ($< 1.0$), \textbf{Elevated} ($[1.0, 2.0)$), \textbf{High} ($[2.0, 3.5)$), and \textbf{Critical} ($\ge 3.5$).
+
+\subsection{Sensitivity Analysis and Scientific Limitations}
+Weighting $\log_{10} E$ at $0.60$ versus count $N_t$ at $0.40$ prevents benign geothermal swarms (e.g., \texttt{2026-11-03} with $302$ events and $M_{\max}=5.4$, yielding $\text{SAAI}=0.88$, \textit{Normal}) from triggering false alarms, while elevating days with major energy release (\texttt{2026-11-16}: $\text{SAAI}=1.52$, $228$ events, $M_{\max}=6.6$; \texttt{2026-11-21}: $\text{SAAI}=1.04$, $61$ events, $M_{\max}=6.8$). Shifting to equal weights ($0.5/0.5$) would amplify U.S.\ regional network sensitivity bias, whereas $0.2/0.8$ would suppress genuine swarm-precursor sequences.
+
+\textbf{Explicit Limitations \& Responsible Communication:} In strict accordance with course guidelines, the SAAI is a \textit{retrospective observational monitoring indicator}. It \textbf{does not predict future earthquakes, aftershock timing, or tsunami wave arrival}, and must never be used to issue public evacuation orders. Furthermore, baseline $(\mu_N, \sigma_N)$ reflects heterogeneous station coverage (dense U.S.\ micro-seismicity vs.\ $M \ge 4.5$ global thresholds).
+
+% ======================================================================
+% SECTION 10: MONITORING & STORYTELLING DASHBOARDS
+% ======================================================================
+\section{Monitoring \& Storytelling Dashboards}
+
+To enforce strict \textbf{Gold-Only Presentation Isolation (Rule R1)} and \textbf{Audience Segregation (Rule R2)}, the presentation tier comprises two independent Plotly Dash applications reading exclusively from timestamped Gold Parquet files via \texttt{dashboard/gold\_loader.py} (using lexicographical UTC filename sorting rather than filesystem \texttt{mtime}, plus $O(1)$ signature-based polling cache).
+
+\subsection{Data Governance Dashboard (\texttt{:8050})}
+Engineered in \texttt{dashboard/governance\_app.py} for data engineers, the Governance Dashboard renders 7 executive SLA KPI cards, an Explicit Null vs.\ 10~km Pinned-Depth chart, a filterable Daily/Cumulative Volume chart, Tukey IQR Outlier \& Quartile Spread panels, a Location String Length chart, and a 9-column sortable SLA DataTable (Fig.~\ref{fig:dash_gov}).
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{../workshop_4/screenshots/03_governance_overview_kpis.png}
+    \caption{Top viewport: 7 SLA KPI cards, Null vs.\ 10~km Pinned-Depth bar chart, and Daily Volume chart.}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{../workshop_4/screenshots/04_governance_charts_table.png}
+    \caption{Lower viewport: Tukey IQR Outlier Rate, Quartile Spread ($\log_{10}\text{J}$), Text Length, and SLA DataTable.}
+\end{subfigure}
+\caption{Live Data Governance Dashboard (\texttt{http://localhost:8050}).}
+\label{fig:dash_gov}
+\end{figure}
+
+\subsection{Seismic Hazard Storytelling Dashboard (\texttt{:8051})}
+Tailored in \texttt{dashboard/storytelling\_app.py} for Dr.~Elena Vance with zero data-engineering jargon, the Storytelling Dashboard pairs a dynamic \textit{Executive Seismic Situational Briefing} card (including the mandatory amber Responsible-Use Disclaimer) with synchronized global filters, Daily SAAI \& Swarm Peak charts, a Natural Earth significant-epicenter map ($M \ge 4.5$, highlighting USGS tsunami evaluation rings), Volume vs.\ Energy Paradox bars, Focal Depth Regimes donut ($89.48\%$ Shallow), Top 15 Active Regions, and a toggleable Network / Historical-vs-Current comparison panel (Fig.~\ref{fig:dash_story}).
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{../workshop_4/screenshots/06_storytelling_overview_saai.png}
+    \caption{Top viewport: Executive Briefing card, Responsible-Use Notice, global filters, and SAAI/Swarm charts.}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{../workshop_4/screenshots/07_storytelling_regions_agencies.png}
+    \caption{Middle viewport: Global Epicenter Map ($M \ge 4.5$), Volume vs.\ Energy Paradox, and Depth Regimes.}
+\end{subfigure}
+\caption{Live Seismic Hazard Storytelling Dashboard (\texttt{http://localhost:8051}).}
+\label{fig:dash_story}
+\end{figure}
+
+% ======================================================================
+% SECTION 11: EXPERIMENTAL RESULTS & SYSTEM LIMITATIONS
+% ======================================================================
+\section{Experimental Results \& System Limitations}
+
+\subsection{End-to-End Verification, Idempotency, and Test Suite}
+The complete pipeline was validated end-to-end across Dockerized Airflow DAGs (\texttt{bronze\_ingestion\_dag}, \texttt{silver\_processing\_dag}, \texttt{gold\_processing\_dag}), CLI execution (\texttt{ingest.py}), Gold contract validation (\texttt{scripts/validate\_gold\_contract.py}), and the automated \texttt{pytest} suite:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Gold Production Corpus:} $13,870$ Silver rows across $18$ partitions deduplicated to $4,314$ unique canonical events ($0.00\%$ explicit nulls, $100.00\%$ coordinate/magnitude compliance, $764$ cross-source matched pairs across $702$ groups).
+    \item \textbf{Idempotency Verification:} Running \texttt{python ingest.py --mode incremental} consecutively produced \texttt{rows\_new = 0} on the second execution with identical database row counts and unchanged \texttt{event\_group} cardinality.
+    \item \textbf{Automated Tests:} All \textbf{29/29} offline \texttt{pytest} tests pass in $33.28\text{ s}$ inside the project's Docker image, covering canonical UTC/WGS84/scale normalization, quarantine routing, idempotent upserts, atomic watermark rollback, Haversine/Union-Find matching, Gold contract invariants, Dash HTTP~200 routes, and static AST/regex Golden Rules R1 \& R2.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{{"../screenshots_tests/pytest -v.png"}}
+    \caption{Automated \texttt{pytest -v} suite verification.}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{{"../screenshots_tests/python scripts/python ingest_py --mode status.png"}}
+    \caption{\texttt{python ingest.py --mode status} output.}
+\end{subfigure}
+\caption{Console verification evidence: automated test execution and pipeline status audit.}
+\label{fig:console_evidence}
+\end{figure}
+
+\subsection{Technical and Domain Limitations}
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Heterogeneous Detection Thresholds:} USGS Real-Time captures $M < 0$ micro-earthquakes in North America, whereas EMSC/USGS Historical ($M \ge 2.5$ / $4.5$) and GDACS ($M \ge 4.5$) focus on global events.
+    \item \textbf{Unconstrained Teleseismic Depths:} $37.18\%$ of events carry the agency-assigned $10.0\text{ km}$ default depth, limiting fine-grained crustal depth stratification.
+    \item \textbf{Local Spark Execution:} PySpark runs in \texttt{local[*]} mode; scaling to multi-year global catalogs ($>10^7$ events) would require a distributed Spark cluster and partitioned Iceberg/Delta tables.
+\end{enumerate}
+
+% ======================================================================
+% SECTION 12: LESSONS LEARNED
+% ======================================================================
+\section{Lessons Learned}
+
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Rolling Feeds Are Volatile:} Our two-poll experiment proved that sliding-window feeds evict events and revise magnitudes in place; overlap windows and \texttt{updated\_at} watermarks are non-negotiable.
+    \item \textbf{Schema Null Checks Are Insufficient:} Checking \texttt{IS NULL} alone missed $37.18\%$ of $10.0\text{ km}$ pinned depths; domain-aware sentinel KPIs are essential for honest data governance.
+    \item \textbf{Logarithmic Normalization for Heavy-Tailed Hazards:} Linear energy spans $>10^{10}$ orders of magnitude; $\log_{10}(E)$ and percentage-share normalization prevent micro-seismic counts from obscuring catastrophic ruptures.
+    \item \textbf{Strict Presentation Isolation Simplifies Testing:} Decoupling Dash apps from PostgreSQL and Spark via a contract-validated Gold Parquet layer enabled fast, 100\% offline UI testing.
+\end{enumerate}
+
+% ======================================================================
+% SECTION 13: FUTURE WORK
+% ======================================================================
+\section{Future Work}
+
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Full Scordilis (2006) $M_w^*$ Harmonization in Gold:} Apply empirical $m_b \rightarrow M_w^*$ and $M_L \rightarrow M_w^*$ regressions prior to energy summation.
+    \item \textbf{PostGIS Spatial Indexing \& Tectonic Plate Joins:} Upgrade PostgreSQL to PostGIS to join epicenters against global plate boundary polygons and population density rasters.
+    \item \textbf{Omori-Utsu Aftershock Decay Modeling:} Fit real-time aftershock sequences ($n(t) = K/(t+c)^p$) following $M \ge 6.0$ mainshocks to flag anomalous secondary triggering.
+\end{itemize}
+
+% ======================================================================
+% SECTION 14 / 15: REFERENCES
+% ======================================================================
+\begin{thebibliography}{99}
+
+\bibitem{usgs_fdsn}
+U.S. Geological Survey (USGS), ``FDSN Event Web Service API Documentation,'' 2026. [Online]. Available: \url{https://earthquake.usgs.gov/fdsnws/event/1/}
+
+\bibitem{usgs_rt}
+U.S. Geological Survey (USGS), ``GeoJSON Summary Format --- Real-Time Earthquake Feeds,'' 2026. [Online]. Available: \url{https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php}
+
+\bibitem{emsc_fdsn}
+Euro-Mediterranean Seismological Centre (EMSC), ``Seismic Portal FDSN Web Services,'' 2026. [Online]. Available: \url{https://www.seismicportal.eu/fdsnws/event/1/}
+
+\bibitem{gdacs}
+European Commission Joint Research Centre (JRC), ``Global Disaster Alert and Coordination System (GDACS) RSS Feeds,'' 2026. [Online]. Available: \url{https://www.gdacs.org/xml/rss_24h.xml}
+
+\bibitem{scordilis2006}
+E.~M. Scordilis, ``Empirical global relations converting $M_S$ and $m_b$ to moment magnitude,'' \textit{Journal of Seismology}, vol.~10, no.~2, pp.~225--236, 2006.
+
+\bibitem{kennett1995}
+B.~L.~N. Kennett, E.~R. Engdahl, and R. Buland, ``Constraints on seismic velocities in the Earth from traveltimes (AK135),'' \textit{Geophysical Journal International}, vol.~122, no.~1, pp.~108--124, 1995.
+
+\bibitem{gutenberg1956}
+B. Gutenberg and C.~F. Richter, ``Magnitude and energy of earthquakes,'' \textit{Annals of Geophysics}, vol.~9, no.~1, pp.~1--15, 1956.
+
+\bibitem{airflow_docs}
+Apache Software Foundation, ``Apache Airflow 2.10.4 Documentation,'' 2024. [Online]. Available: \url{https://airflow.apache.org/docs/}
+
+\bibitem{pyspark_docs}
+Apache Software Foundation, ``Apache Spark / PySpark 3.5 Documentation,'' 2024. [Online]. Available: \url{https://spark.apache.org/docs/latest/api/python/}
+
+\bibitem{plotly_dash}
+Plotly Technologies Inc., ``Dash Python User Guide,'' 2024. [Online]. Available: \url{https://dash.plotly.com/}
+
+\end{thebibliography}
+
+\end{document}
