@@ -28,6 +28,15 @@ This repository implements the end-to-end data engineering architecture for **Te
 - **EMSC (Euro-Mediterranean Seismological Centre):** European & Mediterranean FDSN seismic portal.
 - **GDACS (Global Disaster Alert and Coordination System):** Multi-hazard emergency disaster alert feeds.
 
+### Final Project Deliverables (`v1.0-final`)
+
+| Deliverable | Compiled PDF | LaTeX Source |
+|---|---|---|
+| **Final Project Report** | [`docs/Team1_Final_Project_Report.pdf`](docs/Team1_Final_Project_Report.pdf) | [`docs/Final_Project_Report.tex`](docs/Final_Project_Report.tex) |
+| **Final IEEE Paper** | [`docs/final-deliverables/pdf/Team1_Final_Project_Paper.pdf`](docs/final-deliverables/pdf/Team1_Final_Project_Paper.pdf) | [`docs/final-deliverables/tex/Final_Project_Paper.tex`](docs/final-deliverables/tex/Final_Project_Paper.tex) |
+| **Final Presentation (Slides)** | [`docs/Team_1Presentation.pdf`](docs/Team_1Presentation.pdf) | [`docs/Team1_Presentation.tex`](docs/Team1_Presentation.tex) |
+| **Final Project Poster** | [`docs/final-deliverables/pdf/Team1_Final_Project_Poster.pdf`](docs/final-deliverables/pdf/Team1_Final_Project_Poster.pdf) | [`docs/final-deliverables/tex/Final_Project_Poster.tex`](docs/final-deliverables/tex/Final_Project_Poster.tex) |
+
 ---
 
 ## 2. High-Level System Architecture
@@ -201,9 +210,20 @@ earthquake-monitoring-team_1/
 ├── data/
 │   └── raw/                            # Bulk landing zone (source_YYYYMMDD_HHMMSS.ext)
 ├── docs/
+│   ├── final-deliverables/
+│   │   ├── pdf/
+│   │   │   ├── Team1_Final_Project_Paper.pdf   # Final IEEEtran paper PDF
+│   │   │   └── Team1_Final_Project_Poster.pdf  # Final project poster PDF
+│   │   └── tex/
+│   │       ├── Final_Project_Paper.tex         # Final IEEEtran paper LaTeX source
+│   │       └── Final_Project_Poster.tex        # Final project poster LaTeX source
 │   ├── gold_contract_w4.md             # Workshop #4 Gold Layer Data Contract & invariant rules
 │   ├── hazard_definition.md            # Comprehensive geophysical domain & project formalization
+│   ├── Final_Project_Report.tex        # Final consolidated technical report LaTeX source
+│   ├── Team1_Presentation.tex          # Final Beamer presentation LaTeX source
 │   ├── Project Definition Report.pdf   # Workshop #1 compiled PDF report
+│   ├── Team1_Final_Project_Report.pdf  # Final consolidated technical report PDF
+│   ├── Team_1Presentation.pdf          # Final Beamer presentation PDF
 │   ├── Workshop_2_Technical_Architecture_Report.pdf
 │   ├── Workshop_3_Gold_Pipeline_Report.pdf
 │   └── Workshop_4_Dashboard_Implementation_Report.pdf
@@ -375,3 +395,4 @@ python -m dashboard.storytelling_app    # http://localhost:8051
   - **Workshop #2:** Technical Architecture, Docker Stack, Canonical Historical Ingestion, and Bronze/Silver Pipeline
   - **Workshop #3:** Incremental Watermarks, Cross-Source Event Matching (`event_group`), Silver-to-Gold PySpark Pipeline, and Governance/Storytelling KPIs
   - **Workshop #4:** Analytics & Monitoring Dashboards (`governance_app.py` & `storytelling_app.py`), Gold Layer Data Contract (`docs/gold_contract_w4.md`), and Validation Suite
+  - **Final Delivery (`v1.0-final`):** [Final Report](docs/Team1_Final_Project_Report.pdf), [Final IEEE Paper](docs/final-deliverables/pdf/Team1_Final_Project_Paper.pdf), [Presentation](docs/Team_1Presentation.pdf), and [Poster](docs/final-deliverables/pdf/Team1_Final_Project_Poster.pdf)
