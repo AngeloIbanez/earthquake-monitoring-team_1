@@ -1,0 +1,352 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usetheme{metropolis}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+
+% Institutional Dark Blue / Amber Palette
+\definecolor{InstBlue}{RGB}{15,44,89}
+\definecolor{InstAmber}{RGB}{217,119,6}
+\definecolor{InstSlate}{RGB}{71,85,105}
+\definecolor{InstBg}{RGB}{250,250,252}
+
+\setbeamercolor{normal text}{fg=black!88,bg=InstBg}
+\setbeamercolor{frametitle}{bg=InstBlue,fg=white}
+\setbeamercolor{progress bar}{fg=InstAmber,bg=InstBlue!25}
+\setbeamercolor{title separator}{fg=InstAmber}
+\setbeamercolor{alerted text}{fg=InstAmber}
+\setbeamercolor{block title}{bg=InstBlue!10,fg=InstBlue}
+\setbeamercolor{block body}{bg=InstBlue!4,fg=black!88}
+
+\metroset{progressbar=frametitle,block=fill,numbering=fraction}
+
+\title{Earthquake Activity Monitoring System}
+\subtitle{Multi-Source Seismic Telemetry \& Hazard Analytics}
+\author{\small\textbf{Team \#1:} Juan C\'ordoba (20211020097) $\cdot$ Mauricio S\'anchez (20212020045) $\cdot$ Angelo Ib\'a\~nez (20212020007)}
+\institute{\footnotesize Universidad Distrital Francisco Jos\'e de Caldas --- Data Analysis Programming (2026-II) $\cdot$ Prof.\ C.\ A.\ Sierra, M.Sc.}
+\date{\footnotesize December 2, 2026 \quad|\quad \texttt{v1.0-final}}
+
+\begin{document}
+
+% ======================================================================
+% SLIDE 1: TITLE PAGE
+% ======================================================================
+\begin{frame}[plain,shrink=6]
+\titlepage
+\end{frame}
+
+% ======================================================================
+% SLIDE 2: BUSINESS PROBLEM & FUNCTIONAL USER
+% ======================================================================
+\begin{frame}{Business Problem \& Functional User}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\begin{block}{Single-Catalog Limitations}
+\begin{itemize}
+    \item Single agencies miss events or show regional bias.
+    \item Rolling feeds evict records within hours.
+    \item Uncalibrated counts obscure true tectonic energy release.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Functional User: Dr.\ Elena Vance}
+\begin{itemize}
+    \item \textbf{Role:} Chief Seismic Risk Officer (Civil Protection).
+    \item \textbf{Goal:} Separate local swarms from dangerous ruptures.
+    \item \textbf{Constraint:} Zero data-engineering jargon in briefings.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\vspace{0.35cm}
+\begin{alertblock}{Core Decision Value}
+Transform noisy multi-agency feeds into trusted, energy-weighted situational posture.
+\end{alertblock}
+\end{frame}
+
+% ======================================================================
+% SLIDE 3: HETEROGENEOUS DATA SOURCES
+% ======================================================================
+\begin{frame}{Heterogeneous Seismic Data Sources}
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{llllll}
+\toprule
+\textbf{Source ID} & \textbf{Agency} & \textbf{Mode} & \textbf{Format} & \textbf{Update / Cap} & \textbf{License} \\
+\midrule
+\texttt{usgs\_fdsn} & USGS (NEIC) & Historical & GeoJSON & 20k rec/req (Monthly) & Public Domain \\
+\texttt{emsc\_fdsn} & EMSC Portal & Historical & JSON & 10k rec/req (Monthly) & Open Data \\
+\texttt{usgs\_realtime} & USGS & Incremental & GeoJSON & Polled every 5 min & Public Domain \\
+\texttt{gdacs\_realtime} & GDACS (JRC) & Incremental & RSS 2.0 XML & Polled every 15 min & Open Access \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.35cm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\begin{itemize}
+    \item Zero hardcoded keys (\texttt{auth\_required: false}).
+    \item Declarative YAML catalog (\texttt{config/sources.yaml}).
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{itemize}
+    \item GDACS RSS 2.0 XML replaces deprecated GeoJSON API.
+    \item Timestamp heterogeneity: epoch ms, ISO-8601, RFC-822.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ======================================================================
+% SLIDE 4: HYBRID MEDALLION + POSTGRESQL ARCHITECTURE
+% ======================================================================
+\begin{frame}{Hybrid Medallion + PostgreSQL Architecture}
+\centering
+\resizebox{0.97\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.45cm and 0.75cm,
+    box/.style={rectangle, draw=black, thick, rounded corners=3pt, minimum width=2.45cm, minimum height=0.85cm, align=center, font=\scriptsize\sffamily, fill=white, text=black},
+    layer/.style={rectangle, draw=InstBlue, dashed, thick, rounded corners=5pt, inner sep=5pt},
+    arrow/.style={-{Stealth[length=1.9mm, width=1.4mm]}, thick, draw=black}
+]
+\node[box, fill=blue!8] (s1) {\textbf{USGS Feeds}\\FDSN \& RT GeoJSON};
+\node[box, fill=blue!8, below=0.25cm of s1] (s2) {\textbf{EMSC Portal}\\FDSN JSON};
+\node[box, fill=blue!8, below=0.25cm of s2] (s3) {\textbf{GDACS Alerts}\\24h RSS XML};
+
+\node[box, fill=orange!15, right=0.75cm of s1] (bdag) {\textbf{Bronze DAG / CLI}\\15-min Poll};
+\node[box, fill=orange!8, below=0.25cm of bdag] (bstore) {\textbf{Raw Landing Zone}\\\texttt{datalake\_bronze/}};
+
+\node[box, fill=cyan!15, right=0.75cm of bdag] (sdag) {\textbf{Silver DAG}\\Validate \& Hash};
+\node[box, fill=cyan!12, below=0.25cm of sdag] (sparquet) {\textbf{Silver Parquet}\\\texttt{TIMESTAMP\_MICROS}};
+\node[box, fill=green!12, below=0.25cm of sparquet] (pg) {\textbf{PostgreSQL (:5440)}\\7 Canonical Tables};
+
+\node[box, fill=yellow!18, right=0.85cm of sdag] (gdag) {\textbf{Gold PySpark DAG}\\Cooldown-Gated};
+\node[box, fill=yellow!10, below=0.25cm of gdag] (ggov) {\textbf{Governance Gold}\\128 Rows $\times$ 13 Cols};
+\node[box, fill=purple!12, below=0.25cm of ggov] (gstory) {\textbf{Storytelling Gold}\\282 Rows $\times$ 25 Cols};
+
+\node[box, fill=teal!14, right=0.85cm of gdag] (loader) {\textbf{Gold Loader}\\\texttt{gold\_loader.py}};
+\node[box, fill=teal!20, below=0.25cm of loader] (dgov) {\textbf{Governance (:8050)}\\Data Engineers};
+\node[box, fill=red!12, below=0.25cm of dgov] (dstory) {\textbf{Storytelling (:8051)}\\Dr.\ Elena Vance};
+
+\draw[arrow] (s1) -- (bdag);
+\draw[arrow] (s2.east) -| ([xshift=-0.3cm]bdag.west) -- (bdag.west);
+\draw[arrow] (s3.east) -| ([xshift=-0.3cm]bdag.west) -- (bdag.west);
+\draw[arrow] (bdag) -- (bstore);
+\draw[arrow] (bstore.east) -| ([xshift=-0.3cm]sdag.west) -- (sdag.west);
+\draw[arrow] (sdag) -- (sparquet);
+\draw[arrow] (sparquet) -- (pg);
+\draw[arrow] (sdag) -- (gdag);
+\draw[arrow] (sparquet.east) -| ([xshift=-0.32cm]gdag.west) -- (gdag.west);
+\draw[arrow] (pg.east) -| ([xshift=-0.32cm]gdag.west) -- (gdag.west);
+\draw[arrow] (gdag) -- (ggov);
+\draw[arrow] (ggov) -- (gstory);
+\draw[arrow] (ggov.east) -| ([xshift=-0.35cm]loader.west) -- (loader.west);
+\draw[arrow] (gstory.east) -| ([xshift=-0.35cm]loader.west) -- (loader.west);
+\draw[arrow] (loader) -- (dgov);
+\draw[arrow] (dgov) -- (dstory);
+
+\begin{scope}[on background layer]
+\node[layer, fit=(s1)(s2)(s3), label={[font=\tiny\bfseries\sffamily, text=InstBlue]above:1. Sources}] {};
+\node[layer, fit=(bdag)(bstore), label={[font=\tiny\bfseries\sffamily, text=InstBlue]above:2. Bronze}] {};
+\node[layer, fit=(sdag)(sparquet)(pg), label={[font=\tiny\bfseries\sffamily, text=InstBlue]above:3. Silver \& DB}] {};
+\node[layer, fit=(gdag)(ggov)(gstory), label={[font=\tiny\bfseries\sffamily, text=InstBlue]above:4. Gold (PySpark)}] {};
+\node[layer, fit=(loader)(dgov)(dstory), label={[font=\tiny\bfseries\sffamily, text=InstBlue]above:5. Dash (Gold-Only)}] {};
+\end{scope}
+\end{tikzpicture}%
+}
+\vspace{0.15cm}
+\begin{itemize}
+    \item \textbf{Rule R1 (Gold Isolation):} Dashboards read exclusively read-only Gold Parquet snapshots.
+\end{itemize}
+\end{frame}
+
+% ======================================================================
+% SLIDE 5: ROBUST INGESTION ENGINEERING
+% ======================================================================
+\begin{frame}{Robust Ingestion Engineering (\texttt{ingest.py})}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\begin{block}{Historical Bulk Backfill}
+\begin{itemize}
+    \item Monthly windowing respects 20k/10k API caps.
+    \item Recursive temporal bisection handles dense swarms.
+    \item Exponential backoff retries HTTP 429/5xx errors.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Incremental Watermarks}
+\begin{itemize}
+    \item Overlap windows (24h USGS, 48h GDACS) catch revisions.
+    \item SHA-256 fingerprints track in-place metadata updates.
+    \item Watermarks advance only inside committed transactions.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\vspace{0.3cm}
+\begin{block}{CLI Contract Verified}
+\texttt{--mode historical [--start --end]} \quad|\quad \texttt{--mode incremental} \quad|\quad \texttt{--mode status}
+\end{block}
+\end{frame}
+
+% ======================================================================
+% SLIDE 6: DATA QUALITY FINDINGS
+% ======================================================================
+\begin{frame}{Data Quality Findings \& Quarantine Strategy}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.56\textwidth}
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{../workshop_3/figures/fig1_silver_quality_findings.png}
+\end{column}
+\begin{column}{0.42\textwidth}
+\begin{itemize}
+    \item \textbf{37.18\% Pinned Depth:} Fixed at $10.0\text{ km}$ (invisible to \texttt{IS NULL}).
+    \item \textbf{Quarantine Gate:} Null magnitudes routed to \texttt{rejected\_record} JSONB.
+    \item \textbf{Extreme Preservation:} Deep ($626.5\text{ km}$) and $M\,6.8$ events retained.
+    \item \textbf{Snapshot Overlap:} 68.90\% duplicates resolved via \texttt{ON CONFLICT}.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ======================================================================
+% SLIDE 7: MULTI-AGENCY RECONCILIATION
+% ======================================================================
+\begin{frame}{Multi-Agency Event Reconciliation (\texttt{event\_group})}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\begin{block}{Spatio-Temporal Cost Metric}
+\[
+D = \sqrt{\left(\frac{\Delta d}{100\text{ km}}\right)^2 + \left(\frac{\Delta t}{900\text{ s}}\right)^2}
+\]
+\begin{itemize}
+    \item Haversine spatial gate ($\le 100\text{ km}$).
+    \item Temporal origin gate ($\le 15\text{ min}$).
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Collision-Free Grouping}
+\begin{itemize}
+    \item Greedy 1-to-1 assignment eliminates 72 swarm collisions.
+    \item Union-Find clusters 3-way detections (USGS+EMSC+GDACS).
+    \item \textbf{764} matched pairs $\rightarrow$ \textbf{702} physical events.
+    \item Median offsets: $\Delta t = 0.47\text{ s}$, $\Delta d = 6.33\text{ km}$.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ======================================================================
+% SLIDE 8: ANALYTICAL VALUE — VOLUME VS. ENERGY PARADOX & SAAI
+% ======================================================================
+\begin{frame}{Analytical Value: Energy Paradox \& SAAI}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.49\textwidth}
+\begin{block}{Gutenberg-Richter \& SAAI}
+\[
+E = 10^{4.8 + 1.5M} \quad|\quad \text{SAAI}_t = 0.4 Z_N + 0.6 Z_E
+\]
+\begin{itemize}
+    \item $M \ge 5.5$: 2.18\% of events, 80.54\% of energy.
+    \item Energy weight (0.6) suppresses micro-seismic noise.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.49\textwidth}
+\begin{block}{Swarm vs.\ Major Rupture}
+\begin{itemize}
+    \item \textbf{2026-11-03 Swarm:} 302 events, $M_{\max}\,5.4$ $\rightarrow$ \textit{Normal} ($0.88$).
+    \item \textbf{2026-11-16 Rupture:} 228 events, $M_{\max}\,6.6$ $\rightarrow$ \textit{Elevated} ($1.52$).
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\vspace{0.25cm}
+\begin{alertblock}{Responsible-Use Notice}
+SAAI is a retrospective monitoring aid --- it \textbf{does not predict} earthquakes or tsunamis.
+\end{alertblock}
+\end{frame}
+
+% ======================================================================
+% SLIDE 9: GOVERNANCE DASHBOARD (:8050)
+% ======================================================================
+\begin{frame}{Data Governance Dashboard (\texttt{localhost:8050})}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.62\textwidth}
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{../workshop_4/screenshots/03_governance_overview_kpis.png}
+\end{column}
+\begin{column}{0.36\textwidth}
+\begin{itemize}
+    \item \textbf{4,314} unique events ($13,870$ Silver rows).
+    \item \textbf{100.0\%} coordinate \& magnitude compliance.
+    \item \textbf{0.00\%} nulls vs.\ \textbf{37.18\%} pinned 10~km.
+    \item Live PostgreSQL quarantine audit (\texttt{N/A} fallback).
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ======================================================================
+% SLIDE 10: STORYTELLING DASHBOARD (:8051)
+% ======================================================================
+\begin{frame}{Seismic Hazard Storytelling (\texttt{localhost:8051})}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.62\textwidth}
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{../workshop_4/screenshots/06_storytelling_overview_saai.png}
+\end{column}
+\begin{column}{0.36\textwidth}
+\begin{itemize}
+    \item Answers \texttt{US-01}--\texttt{US-06} with zero jargon.
+    \item Dynamic briefing card + alert posture badges.
+    \item Global $M \ge 4.5$ map with tsunami rings.
+    \item Synchronized date, alert, and agency filters.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ======================================================================
+% SLIDE 11: QA VALIDATION, LIMITATIONS & CONCLUSIONS
+% ======================================================================
+\begin{frame}{QA Validation, Limitations \& Future Work}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\begin{block}{Verified QA \& Idempotency}
+\begin{itemize}
+    \item \textbf{29/29} offline \texttt{pytest} tests passing (100\%).
+    \item Consecutive incremental runs insert \texttt{rows\_new = 0}.
+    \item Dockerized Airflow + Dash stack verified end-to-end.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Limitations \& Future Work}
+\begin{itemize}
+    \item Regional micro-seismic sensitivity bias (USGS vs.\ EMSC).
+    \item Add Scordilis (2006) $M_w^*$ regression in Gold.
+    \item Upgrade PostgreSQL to PostGIS for plate joins.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\vspace{0.3cm}
+\centering
+\small\textbf{Repository:} \texttt{earthquake-monitoring-team\_1} \quad|\quad \textbf{Tag:} \texttt{v1.0-final}
+\end{frame}
+
+\end{document}
