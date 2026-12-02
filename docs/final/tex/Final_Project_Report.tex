@@ -176,11 +176,11 @@ Our primary functional user is \textbf{Dr.~Elena Vance, Chief Seismic Risk Offic
 % ======================================================================
 \section{Data Sources and Licenses}
 
-All external endpoints are configured declaratively in \texttt{config/sources.yaml} with zero hardcoded credentials (\texttt{auth\_required: false}). During Workshop~\#1 verification, the legacy GDACS GeoJSON REST endpoint returned HTTP~404; accordingly, the system integrates GDACS's operational RSS 2.0 XML feed (\texttt{rss\_24h.xml}) and filters for earthquake items (\texttt{eventtype == "EQ"}) post-fetch. Table~\ref{tab:sources} details all four sources.
+All external endpoints are configured declaratively in \texttt{src/settings/sources.yaml} with zero hardcoded credentials (\texttt{auth\_required: false}). During Workshop~\#1 verification, the legacy GDACS GeoJSON REST endpoint returned HTTP~404; accordingly, the system integrates GDACS's operational RSS 2.0 XML feed (\texttt{rss\_24h.xml}) and filters for earthquake items (\texttt{eventtype == "EQ"}) post-fetch. Table~\ref{tab:sources} details all four sources.
 
 \begin{table}[H]
 \centering
-\caption{Catalog of Integrated Seismic Data Sources (\texttt{config/sources.yaml})}
+\caption{Catalog of Integrated Seismic Data Sources (\texttt{src/settings/sources.yaml})}
 \label{tab:sources}
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
@@ -202,7 +202,7 @@ All external endpoints are configured declaratively in \texttt{config/sources.ya
 \section{System Architecture \& Evolution Across Workshops 1--4}
 
 \subsection{Containerized Hybrid Lakehouse Architecture}
-The production system combines a \textbf{Three-Layer Medallion Data Lakehouse} (\texttt{datalake\_bronze/}, \texttt{datalake\_silver/}, \texttt{datalake\_gold/}) with a \textbf{7-Table Canonical PostgreSQL~16 Database} (\texttt{earthquakes\_ud} on host port \texttt{5440}), orchestrated via Docker Compose (\texttt{docker-compose.yml}). Fig.~\ref{fig:e2e_arch} depicts the complete end-to-end topology.
+The production system combines a \textbf{Three-Layer Medallion Data Lakehouse} (\texttt{data/lakes/bronze/}, \texttt{data/lakes/silver/}, \texttt{data/lakes/gold/}) with a \textbf{7-Table Canonical PostgreSQL~16 Database} (\texttt{earthquakes\_ud} on host port \texttt{5440}), orchestrated via Docker Compose (\texttt{docker-compose.yml}). Fig.~\ref{fig:e2e_arch} depicts the complete end-to-end topology.
 
 \begin{figure}[H]
 \centering
@@ -218,7 +218,7 @@ The production system combines a \textbf{Three-Layer Medallion Data Lakehouse} (
 \node[box, fill=blue!8, below=0.32cm of s2] (s3) {\textbf{GDACS Alerts}\\24h Humanitarian\\RSS XML};
 
 \node[box, fill=orange!15, right=0.95cm of s1] (bdag) {\textbf{Bronze DAG \& CLI}\\Every 15 min / \texttt{ingest.py}\\Multi-Source Poll};
-\node[box, fill=orange!8, below=0.32cm of bdag] (bstore) {\textbf{Raw Landing Zone}\\Immutable JSON/XML\\(\texttt{datalake\_bronze/})};
+\node[box, fill=orange!8, below=0.32cm of bdag] (bstore) {\textbf{Raw Landing Zone}\\Immutable JSON/XML\\(\texttt{data/lakes/bronze/})};
 
 \node[box, fill=cyan!15, right=0.95cm of bdag] (sdag) {\textbf{Silver DAG}\\Validation, Hashing,\\Energy \& Cooldown Gate};
 \node[box, fill=cyan!12, below=0.32cm of sdag] (sparquet) {\textbf{Silver Parquet Lake}\\Snappy Columnar\\(\texttt{TIMESTAMP\_MICROS})};
@@ -308,7 +308,7 @@ The canonical PostgreSQL~16 schema (\texttt{sql/schema.sql}) implements all seve
 \endlastfoot
 
 \texttt{source} & \texttt{source\_id} & \texttt{VARCHAR(50)} & --- & No (PK) & Unique source key (\texttt{usgs\_fdsn}, \texttt{emsc\_fdsn}, \texttt{usgs\_realtime}, \texttt{gdacs\_realtime}). \\
-\texttt{source} & \texttt{name} & \texttt{VARCHAR(150)} & --- & No & Institutional name from \texttt{config/sources.yaml}. \\
+\texttt{source} & \texttt{name} & \texttt{VARCHAR(150)} & --- & No & Institutional name from \texttt{src/settings/sources.yaml}. \\
 \texttt{source} & \texttt{url} & \texttt{VARCHAR(255)} & --- & No & Authoritative API or RSS feed URL. \\
 \texttt{source} & \texttt{format} & \texttt{VARCHAR(20)} & --- & No & Payload format (\texttt{geojson}, \texttt{json}, \texttt{xml-rss2}). \\
 \texttt{source} & \texttt{license} & \texttt{VARCHAR(100)} & --- & Yes & Attribution and terms of use. \\
@@ -363,9 +363,9 @@ The canonical PostgreSQL~16 schema (\texttt{sql/schema.sql}) implements all seve
 \subsection{CLI Contract and Execution Modes}
 The ingestion worker (\texttt{ingest.py}) strictly implements the required CLI contract:
 \begin{itemize}[leftmargin=*, itemsep=2pt]
-    \item \texttt{python ingest.py --mode historical [--start YYYY-MM-DD --end YYYY-MM-DD]}: Executes bulk ingestion for \texttt{usgs\_fdsn} and \texttt{emsc\_fdsn}, preserving raw payloads in \texttt{data/raw/\{source\}\_\{YYYYMMDD\}\_\{HHMMSS\}.ext}.
-    \item \texttt{python ingest.py --mode incremental}: Polls \texttt{usgs\_realtime} and \texttt{gdacs\_realtime}, filtering against stored watermarks with overlap windows.
-    \item \texttt{python ingest.py --mode status}: Reports canonical table row counts (\texttt{event}, \texttt{earthquake}, \texttt{event\_group}, \texttt{rejected\_record}, \texttt{source}, \texttt{ingestion\_run}, \texttt{ingestion\_state}), per-source min/max timestamp ranges, watermarks, and the last 10 runs.
+    \item \texttt{python -m src.pipelines.ingest --mode historical [--start YYYY-MM-DD --end YYYY-MM-DD]}: Executes bulk ingestion for \texttt{usgs\_fdsn} and \texttt{emsc\_fdsn}, preserving raw payloads in \texttt{data/raw/\{source\}\_\{YYYYMMDD\}\_\{HHMMSS\}.ext}.
+    \item \texttt{python -m src.pipelines.ingest --mode incremental}: Polls \texttt{usgs\_realtime} and \texttt{gdacs\_realtime}, filtering against stored watermarks with overlap windows.
+    \item \texttt{python -m src.pipelines.ingest --mode status}: Reports canonical table row counts (\texttt{event}, \texttt{earthquake}, \texttt{event\_group}, \texttt{rejected\_record}, \texttt{source}, \texttt{ingestion\_run}, \texttt{ingestion\_state}), per-source min/max timestamp ranges, watermarks, and the last 10 runs.
 \end{itemize}
 
 \subsection{Temporal Bisection, Retries, and Atomic Watermarks}
@@ -401,7 +401,7 @@ Auditing real multi-agency payloads across Silver partitions ($N = 3,808$ unique
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.92\textwidth]{../workshop_3/figures/fig1_silver_quality_findings.png}
+\includegraphics[width=0.92\textwidth]{../../workshops/workshop_3/figures/fig1_silver_quality_findings.png}
 \caption{Empirical Silver-layer data quality diagnostics ($N = 3,808$ unique events): (a)~default $10.0\text{ km}$ depth pinning by agency; (b)~Tukey IQR and $|Z|>3$ outlier rates; (c)~location string length distributions; and (d)~multimodal $\log_{10} E$ distribution.}
 \label{fig:silver_quality}
 \end{figure}
@@ -458,13 +458,13 @@ Engineered in \texttt{dashboard/governance\_app.py} for data engineers, the Gove
 \centering
 \begin{subfigure}[t]{0.49\textwidth}
     \centering
-    \includegraphics[width=\textwidth]{../workshop_4/screenshots/03_governance_overview_kpis.png}
+    \includegraphics[width=\textwidth]{../../workshops/workshop_4/screenshots/03_governance_overview_kpis.png}
     \caption{Top viewport: 7 SLA KPI cards, Null vs.\ 10~km Pinned-Depth bar chart, and Daily Volume chart.}
 \end{subfigure}
 \hfill
 \begin{subfigure}[t]{0.49\textwidth}
     \centering
-    \includegraphics[width=\textwidth]{../workshop_4/screenshots/04_governance_charts_table.png}
+    \includegraphics[width=\textwidth]{../../workshops/workshop_4/screenshots/04_governance_charts_table.png}
     \caption{Lower viewport: Tukey IQR Outlier Rate, Quartile Spread ($\log_{10}\text{J}$), Text Length, and SLA DataTable.}
 \end{subfigure}
 \caption{Live Data Governance Dashboard (\texttt{http://localhost:8050}).}
@@ -478,13 +478,13 @@ Tailored in \texttt{dashboard/storytelling\_app.py} for Dr.~Elena Vance with zer
 \centering
 \begin{subfigure}[t]{0.49\textwidth}
     \centering
-    \includegraphics[width=\textwidth]{../workshop_4/screenshots/06_storytelling_overview_saai.png}
+    \includegraphics[width=\textwidth]{../../workshops/workshop_4/screenshots/06_storytelling_overview_saai.png}
     \caption{Top viewport: Executive Briefing card, Responsible-Use Notice, global filters, and SAAI/Swarm charts.}
 \end{subfigure}
 \hfill
 \begin{subfigure}[t]{0.49\textwidth}
     \centering
-    \includegraphics[width=\textwidth]{../workshop_4/screenshots/07_storytelling_regions_agencies.png}
+    \includegraphics[width=\textwidth]{../../workshops/workshop_4/screenshots/07_storytelling_regions_agencies.png}
     \caption{Middle viewport: Global Epicenter Map ($M \ge 4.5$), Volume vs.\ Energy Paradox, and Depth Regimes.}
 \end{subfigure}
 \caption{Live Seismic Hazard Storytelling Dashboard (\texttt{http://localhost:8051}).}
@@ -500,7 +500,7 @@ Tailored in \texttt{dashboard/storytelling\_app.py} for Dr.~Elena Vance with zer
 The complete pipeline was validated end-to-end across Dockerized Airflow DAGs (\texttt{bronze\_ingestion\_dag}, \texttt{silver\_processing\_dag}, \texttt{gold\_processing\_dag}), CLI execution (\texttt{ingest.py}), Gold contract validation (\texttt{scripts/validate\_gold\_contract.py}), and the automated \texttt{pytest} suite:
 \begin{itemize}[leftmargin=*, itemsep=2pt]
     \item \textbf{Gold Production Corpus:} $13,870$ Silver rows across $18$ partitions deduplicated to $4,314$ unique canonical events ($0.00\%$ explicit nulls, $100.00\%$ coordinate/magnitude compliance, $764$ cross-source matched pairs across $702$ groups).
-    \item \textbf{Idempotency Verification:} Running \texttt{python ingest.py --mode incremental} consecutively produced \texttt{rows\_new = 0} on the second execution with identical database row counts and unchanged \texttt{event\_group} cardinality.
+    \item \textbf{Idempotency Verification:} Running \texttt{python -m src.pipelines.ingest --mode incremental} consecutively produced \texttt{rows\_new = 0} on the second execution with identical database row counts and unchanged \texttt{event\_group} cardinality.
     \item \textbf{Automated Tests:} All \textbf{29/29} offline \texttt{pytest} tests pass in $33.28\text{ s}$ inside the project's Docker image, covering canonical UTC/WGS84/scale normalization, quarantine routing, idempotent upserts, atomic watermark rollback, Haversine/Union-Find matching, Gold contract invariants, Dash HTTP~200 routes, and static AST/regex Golden Rules R1 \& R2.
 \end{itemize}
 
@@ -508,14 +508,14 @@ The complete pipeline was validated end-to-end across Dockerized Airflow DAGs (\
 \centering
 \begin{subfigure}[t]{0.49\textwidth}
     \centering
-    \includegraphics[width=\textwidth]{{"../screenshots_tests/pytest -v.png"}}
+    \includegraphics[width=\textwidth]{../assets/pytest-verification.png}
     \caption{Automated \texttt{pytest -v} suite verification.}
 \end{subfigure}
 \hfill
 \begin{subfigure}[t]{0.49\textwidth}
     \centering
-    \includegraphics[width=\textwidth]{{"../screenshots_tests/python scripts/python ingest_py --mode status.png"}}
-    \caption{\texttt{python ingest.py --mode status} output.}
+    \includegraphics[width=\textwidth]{../assets/ingestion-status.png}
+    \caption{\texttt{python -m src.pipelines.ingest --mode status} output.}
 \end{subfigure}
 \caption{Console verification evidence: automated test execution and pipeline status audit.}
 \label{fig:console_evidence}

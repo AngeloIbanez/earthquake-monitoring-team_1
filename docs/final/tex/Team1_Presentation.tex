@@ -95,7 +95,7 @@ Transform noisy multi-agency feeds into trusted, energy-weighted situational pos
 \begin{column}{0.48\textwidth}
 \begin{itemize}
     \item Zero hardcoded keys (\texttt{auth\_required: false}).
-    \item Declarative YAML catalog (\texttt{config/sources.yaml}).
+    \item Declarative YAML catalog (\texttt{src/settings/sources.yaml}).
 \end{itemize}
 \end{column}
 \begin{column}{0.48\textwidth}
@@ -124,7 +124,7 @@ Transform noisy multi-agency feeds into trusted, energy-weighted situational pos
 \node[box, fill=blue!8, below=0.25cm of s2] (s3) {\textbf{GDACS Alerts}\\24h RSS XML};
 
 \node[box, fill=orange!15, right=0.75cm of s1] (bdag) {\textbf{Bronze DAG / CLI}\\15-min Poll};
-\node[box, fill=orange!8, below=0.25cm of bdag] (bstore) {\textbf{Raw Landing Zone}\\\texttt{datalake\_bronze/}};
+\node[box, fill=orange!8, below=0.25cm of bdag] (bstore) {\textbf{Raw Landing Zone}\\\texttt{data/lakes/bronze/}};
 
 \node[box, fill=cyan!15, right=0.75cm of bdag] (sdag) {\textbf{Silver DAG}\\Validate \& Hash};
 \node[box, fill=cyan!12, below=0.25cm of sdag] (sparquet) {\textbf{Silver Parquet}\\\texttt{TIMESTAMP\_MICROS}};
@@ -207,14 +207,26 @@ Transform noisy multi-agency feeds into trusted, energy-weighted situational pos
 \begin{columns}[c,onlytextwidth]
 \begin{column}{0.56\textwidth}
 \centering
-\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{../workshop_3/figures/fig1_silver_quality_findings.png}
+\begin{block}{Reported Depth in the Final Snapshot}
+\centering
+\begin{tikzpicture}[x=0.69mm,y=1cm]
+\fill[InstBlue] (0,0) rectangle (37.18,0.65);
+\fill[InstBlue!13] (37.18,0) rectangle (100,0.65);
+\node[white,font=\small\bfseries] at (18.59,0.325) {37.18\%};
+\node[InstBlue,font=\small\bfseries] at (68.59,0.325) {62.82\%};
+\node[font=\scriptsize,align=center] at (18.59,-0.35) {At 10 km\\1,604 records};
+\node[font=\scriptsize,align=center] at (68.59,-0.35) {Other depths\\2,710 records};
+\end{tikzpicture}
+
+\scriptsize 4,314 catalog records after removing repeats by ID.
+\end{block}
 \end{column}
 \begin{column}{0.42\textwidth}
 \begin{itemize}
-    \item \textbf{37.18\% Pinned Depth:} Fixed at $10.0\text{ km}$ (invisible to \texttt{IS NULL}).
+    \item \textbf{Depth flag:} A null check misses reported values of exactly 10 km.
     \item \textbf{Quarantine Gate:} Null magnitudes routed to \texttt{rejected\_record} JSONB.
-    \item \textbf{Extreme Preservation:} Deep ($626.5\text{ km}$) and $M\,6.8$ events retained.
-    \item \textbf{Snapshot Overlap:} 68.90\% duplicates resolved via \texttt{ON CONFLICT}.
+    \item \textbf{Retained maxima:} Depth of $651.7\text{ km}$ and magnitude of $M\,6.8$.
+    \item \textbf{Snapshot overlap:} 9,556 repeat rows removed (68.90\%).
 \end{itemize}
 \end{column}
 \end{columns}
@@ -237,12 +249,12 @@ D = \sqrt{\left(\frac{\Delta d}{100\text{ km}}\right)^2 + \left(\frac{\Delta t}{
 \end{block}
 \end{column}
 \begin{column}{0.48\textwidth}
-\begin{block}{Collision-Free Grouping}
+\begin{block}{Final Matching Results}
 \begin{itemize}
-    \item Greedy 1-to-1 assignment eliminates 72 swarm collisions.
-    \item Union-Find clusters 3-way detections (USGS+EMSC+GDACS).
-    \item \textbf{764} matched pairs $\rightarrow$ \textbf{702} physical events.
-    \item Median offsets: $\Delta t = 0.47\text{ s}$, $\Delta d = 6.33\text{ km}$.
+    \item Greedy one-to-one assignment selects compatible pairs.
+    \item Union-find connects related pairs, including 31 groups of three records.
+    \item \textbf{764} matched pairs formed \textbf{702} cross-agency groups.
+    \item Median offsets: $\Delta t = 0.435\text{ s}$, $\Delta d = 5.00\text{ km}$.
 \end{itemize}
 \end{block}
 \end{column}
@@ -257,19 +269,19 @@ D = \sqrt{\left(\frac{\Delta d}{100\text{ km}}\right)^2 + \left(\frac{\Delta t}{
 \begin{column}{0.49\textwidth}
 \begin{block}{Gutenberg-Richter \& SAAI}
 \[
-E = 10^{4.8 + 1.5M} \quad|\quad \text{SAAI}_t = 0.4 Z_N + 0.6 Z_E
+\widehat E = 10^{4.8 + 1.5M} \quad|\quad \text{SAAI}_t = 0.4 Z_N + 0.6 Z_E
 \]
 \begin{itemize}
-    \item $M \ge 5.5$: 2.18\% of events, 80.54\% of energy.
-    \item Energy weight (0.6) suppresses micro-seismic noise.
+    \item $M \ge 5.5$: 2.18\% of catalog records, 80.54\% of estimated energy.
+    \item SAAI combines daily counts and log estimated energy after standardization.
 \end{itemize}
 \end{block}
 \end{column}
 \begin{column}{0.49\textwidth}
-\begin{block}{Swarm vs.\ Major Rupture}
+\begin{block}{Two Days in the Final Snapshot}
 \begin{itemize}
-    \item \textbf{2026-11-03 Swarm:} 302 events, $M_{\max}\,5.4$ $\rightarrow$ \textit{Normal} ($0.88$).
-    \item \textbf{2026-11-16 Rupture:} 228 events, $M_{\max}\,6.6$ $\rightarrow$ \textit{Elevated} ($1.52$).
+    \item \textbf{2026-11-03:} 302 records, $M_{\max}=5.4$ $\rightarrow$ \textit{Normal} ($0.663$).
+    \item \textbf{2026-11-16:} 228 records, $M_{\max}=6.6$ $\rightarrow$ \textit{Elevated} ($1.520$).
 \end{itemize}
 \end{block}
 \end{column}
@@ -287,14 +299,14 @@ SAAI is a retrospective monitoring aid --- it \textbf{does not predict} earthqua
 \begin{columns}[c,onlytextwidth]
 \begin{column}{0.62\textwidth}
 \centering
-\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{../workshop_4/screenshots/03_governance_overview_kpis.png}
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{../../workshops/workshop_4/screenshots/03_governance_overview_kpis.png}
 \end{column}
 \begin{column}{0.36\textwidth}
 \begin{itemize}
-    \item \textbf{4,314} unique events ($13,870$ Silver rows).
+    \item \textbf{4,314} distinct catalog records from 13,870 Silver rows.
     \item \textbf{100.0\%} coordinate \& magnitude compliance.
-    \item \textbf{0.00\%} nulls vs.\ \textbf{37.18\%} pinned 10~km.
-    \item Live PostgreSQL quarantine audit (\texttt{N/A} fallback).
+    \item \textbf{0.00\%} explicit nulls in tracked fields.
+    \item Gold reports the PostgreSQL quarantine count when available.
 \end{itemize}
 \end{column}
 \end{columns}
@@ -307,7 +319,7 @@ SAAI is a retrospective monitoring aid --- it \textbf{does not predict} earthqua
 \begin{columns}[c,onlytextwidth]
 \begin{column}{0.62\textwidth}
 \centering
-\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{../workshop_4/screenshots/06_storytelling_overview_saai.png}
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{../../workshops/workshop_4/screenshots/06_storytelling_overview_saai.png}
 \end{column}
 \begin{column}{0.36\textwidth}
 \begin{itemize}

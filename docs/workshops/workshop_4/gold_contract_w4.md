@@ -9,12 +9,12 @@
 
 ## 1. File Discovery & Versioning Rules
 
-1. **Storage Directory:** `datalake_gold/` (overridable via `GOLD_DIR` environment variable for testing).
+1. **Storage Directory:** `data/lakes/gold/` (overridable via `GOLD_DIR` environment variable for testing).
 2. **File Naming Convention:**
    - Governance dataset: `governance_YYYYMMDD_HHMMSS.parquet`
    - Storytelling dataset: `storytelling_YYYYMMDD_HHMMSS.parquet`
 3. **Latest-Snapshot Resolution:** Consumers **must** select the latest file of each kind by parsing and sorting the lexicographical UTC timestamp token `YYYYMMDD_HHMMSS` in the filename (never by filesystem `mtime`, which is altered by `git clone` or file copies).
-4. **Exclusive Access Rule (R1):** Presentation modules under `dashboard/` read **only** these two Gold Parquet families via `pandas.read_parquet()`. Direct reads from `datalake_silver/`, `datalake_bronze/`, raw JSON/XML samples, HTTP APIs, or PostgreSQL are strictly prohibited in `dashboard/`.
+4. **Exclusive Access Rule (R1):** Presentation modules under `src/dashboard/` read **only** these two Gold Parquet families via `pandas.read_parquet()`. Direct reads from `data/lakes/silver/`, `data/lakes/bronze/`, raw JSON/XML samples, HTTP APIs, or PostgreSQL are strictly prohibited in `src/dashboard/`.
 
 ---
 

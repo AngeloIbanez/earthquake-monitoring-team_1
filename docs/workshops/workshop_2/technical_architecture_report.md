@@ -118,7 +118,7 @@ ON CONFLICT (event_id) DO UPDATE SET
 
 ## 4. Docker Compose Stack Specification
 
-The multi-container stack is declared in [`docker-compose.yml`](../docker-compose.yml):
+The multi-container stack is declared in [`docker-compose.yml`](../../../docker-compose.yml):
 
 - **Network:** Isolated bridge network `workshopsanalisisdedatos_default`.
 - **Services:**
@@ -207,7 +207,7 @@ The empirical verification screenshots captured from the containerized environme
 5. **Silver Parquet Directory (`screenshots/05_datalake_silver_files.png`):**
    - Shows the Snappy-compressed `.parquet` files persisted in `datalake_silver/`.
 6. **Jupyter Notebook Execution (`screenshots/06_notebook_parquet_loading.png` – `10_notebook_provenance_lineage.png`):**
-   - Displays executed outputs from [`notebooks/02_silver_data_exploration.ipynb`](../notebooks/02_silver_data_exploration.ipynb) covering Parquet discovery, PyArrow schema inspection, $0.0\%$ null rate verification, descriptive statistics, and Bronze-to-Silver file lineage.
+   - Displays executed outputs from [`notebooks/02_silver_data_exploration.ipynb`](../../../analysis/notebooks/02_silver_data_exploration.ipynb) covering Parquet discovery, PyArrow schema inspection, $0.0\%$ null rate verification, descriptive statistics, and Bronze-to-Silver file lineage.
 
 ---
 
