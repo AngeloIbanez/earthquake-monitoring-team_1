@@ -1,6 +1,6 @@
 """
 Pure figure-builder functions for the Seismic Hazard Storytelling Dashboard
-(`dashboard/figures_storytelling.py`).
+(`src/dashboard/figures_storytelling.py`).
 
 Audience: Dr. Elena Vance, Chief Seismic Risk Officer.
 Every builder accepts a `pandas.DataFrame` loaded from the curated Storytelling

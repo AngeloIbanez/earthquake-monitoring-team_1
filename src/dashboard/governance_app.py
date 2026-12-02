@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Governance & Data Quality Monitoring Dashboard (`dashboard/governance_app.py`).
+Governance & Data Quality Monitoring Dashboard (`src/dashboard/governance_app.py`).
 
 Independent Plotly Dash web application running on `http://localhost:8050`
 (configurable via `GOVERNANCE_PORT`), designed for data engineering stakeholders
-and powered exclusively by `datalake_gold/governance_*.parquet`.
+and powered exclusively by `data/lakes/gold/governance_*.parquet`.
 """
 
 from __future__ import annotations
@@ -16,14 +16,14 @@ import sys
 from typing import Any, Dict, List, Optional
 
 if __package__ in (None, ""):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from dash import Dash, Input, Output, State, ctx, dash_table, dcc, html, no_update
 import dash_bootstrap_components as dbc
 import pandas as pd
 
-from dashboard.components import app_header, error_banner, kpi_card
-from dashboard.figures_governance import (
+from src.dashboard.components import app_header, error_banner, kpi_card
+from src.dashboard.figures_governance import (
     build_null_rate_fig,
     build_outlier_quartile_spread_fig,
     build_outlier_rate_fig,
@@ -32,13 +32,13 @@ from dashboard.figures_governance import (
     extract_governance_kpis,
     prepare_governance_table_records,
 )
-from dashboard.gold_loader import (
+from src.dashboard.gold_loader import (
     GoldContractError,
     GoldNotFoundError,
     load_gold,
     peek_latest_signature,
 )
-from dashboard.theme import DBC_THEME, SOURCE_DISPLAY_NAMES
+from src.dashboard.theme import DBC_THEME, SOURCE_DISPLAY_NAMES
 
 logging.basicConfig(
     level=logging.INFO,

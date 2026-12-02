@@ -34,7 +34,7 @@ ENV/
 .ipynb_checkpoints/
 */.ipynb_checkpoints/*
 
-# Data & Ingestion Raw Dumps (exclude heavy dumps, preserve samples in workshop_1/samples)
+# Data & Ingestion Raw Dumps (exclude heavy dumps, preserve samples in docs/workshops/workshop_1/samples)
 data/raw/*
 !data/raw/.gitkeep
 *.log
@@ -51,13 +51,13 @@ Thumbs.db
 
 # Test Cache & LaTeX Build Artifacts
 .pytest_cache/
-workshop_4/paper/*.aux
-workshop_4/paper/*.log
-workshop_4/paper/*.out
-workshop_4/paper/*.toc
-workshop_4/paper/*.fls
-workshop_4/paper/*.fdb_latexmk
-workshop_4/paper/*.synctex.gz
-workshop_4/paper/*.bbl
-workshop_4/paper/*.blg
+docs/**/*.aux
+docs/**/*.log
+docs/**/*.out
+docs/**/*.toc
+docs/**/*.fls
+docs/**/*.fdb_latexmk
+docs/**/*.synctex.gz
+docs/**/*.bbl
+docs/**/*.blg
 

@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Tuple
 
 import pytest
 
-import ingest
+from src.pipelines import ingest
 from src import db as db_mod
 from src.models import CanonicalEvent, EarthquakeDetail
 from src.parsers import parse_emsc_json, parse_gdacs_xml, parse_usgs_geojson

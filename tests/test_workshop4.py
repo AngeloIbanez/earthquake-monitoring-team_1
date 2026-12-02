@@ -24,8 +24,8 @@ import pandas as pd
 import plotly.graph_objects as go
 import pytest
 
-from dashboard import gold_loader
-from dashboard.figures_governance import (
+from src.dashboard import gold_loader
+from src.dashboard.figures_governance import (
     build_null_rate_fig,
     build_outlier_quartile_spread_fig,
     build_outlier_rate_fig,
@@ -34,7 +34,7 @@ from dashboard.figures_governance import (
     extract_governance_kpis,
     prepare_governance_table_records,
 )
-from dashboard.figures_storytelling import (
+from src.dashboard.figures_storytelling import (
     build_comparison_panel_fig,
     build_daily_volume_swarms_fig,
     build_depth_attenuation_fig,
@@ -43,14 +43,14 @@ from dashboard.figures_storytelling import (
     build_severity_energy_fig,
     build_top_regions_fig,
 )
-from dashboard.governance_app import DEFAULT_GOVERNANCE_PORT, create_governance_app
-from dashboard.narrative import build_narrative
-from dashboard.storytelling_app import DEFAULT_STORYTELLING_PORT, create_storytelling_app
+from src.dashboard.governance_app import DEFAULT_GOVERNANCE_PORT, create_governance_app
+from src.dashboard.narrative import build_narrative
+from src.dashboard.storytelling_app import DEFAULT_STORYTELLING_PORT, create_storytelling_app
 from scripts.validate_gold_contract import validate_gold_pair
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DASHBOARD_DIR = REPO_ROOT / "dashboard"
-GOLD_DIR = REPO_ROOT / "datalake_gold"
+DASHBOARD_DIR = REPO_ROOT / "src" / "dashboard"
+GOLD_DIR = REPO_ROOT / "data" / "lakes" / "gold"
 
 BANNED_STORY_JARGON = re.compile(
     r"\b(parquet|dataframe|dedup|deduplication|iqr|pipeline|schema|raw|silver|gold|spark|pyspark|bronze|medallion|etl|aggregation_type)\b",
@@ -58,8 +58,8 @@ BANNED_STORY_JARGON = re.compile(
 )
 
 FORBIDDEN_R1_TOKENS = (
-    "datalake_silver",
-    "datalake_bronze",
+    "data/lakes/silver",
+    "data/lakes/bronze",
     "workshop_1",
     "requests.get",
     "urllib",

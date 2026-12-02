@@ -1,5 +1,5 @@
 """
-Shared Dash Bootstrap UI components for Team 1 dashboards (`dashboard/components.py`).
+Shared Dash Bootstrap UI components for Team 1 dashboards (`src/dashboard/components.py`).
 """
 
 from __future__ import annotations

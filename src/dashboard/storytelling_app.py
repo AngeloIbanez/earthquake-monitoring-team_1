@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Seismic Hazard & Anomaly Storytelling Dashboard (`dashboard/storytelling_app.py`).
+Seismic Hazard & Anomaly Storytelling Dashboard (`src/dashboard/storytelling_app.py`).
 
 Independent Plotly Dash web application running on `http://localhost:8051`
 (configurable via `STORYTELLING_PORT`), tailored for Dr. Elena Vance
@@ -16,14 +16,14 @@ import sys
 from typing import Any, Dict, List, Optional
 
 if __package__ in (None, ""):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from dash import Dash, Input, Output, State, ctx, dcc, html, no_update
 import dash_bootstrap_components as dbc
 import pandas as pd
 
-from dashboard.components import app_header, error_banner
-from dashboard.figures_storytelling import (
+from src.dashboard.components import app_header, error_banner
+from src.dashboard.figures_storytelling import (
     build_comparison_panel_fig,
     build_daily_volume_swarms_fig,
     build_depth_attenuation_fig,
@@ -33,14 +33,14 @@ from dashboard.figures_storytelling import (
     build_top_regions_fig,
     get_temporal_date_bounds,
 )
-from dashboard.gold_loader import (
+from src.dashboard.gold_loader import (
     GoldContractError,
     GoldNotFoundError,
     load_gold,
     peek_latest_signature,
 )
-from dashboard.narrative import RESPONSIBLE_USE_DISCLAIMER, build_narrative
-from dashboard.theme import (
+from src.dashboard.narrative import RESPONSIBLE_USE_DISCLAIMER, build_narrative
+from src.dashboard.theme import (
     ALERT_COLORS,
     ALERT_LABELS_WITH_ICON,
     DBC_THEME,

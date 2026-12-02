@@ -1,8 +1,8 @@
 """
 Silver-to-Gold Distributed Analytical Engine using PySpark (Local Mode).
-Reads all accumulated Silver Parquet files from datalake_silver/ as a unified
-distributed DataFrame (spark.read.parquet("datalake_silver/")) and produces two
-Gold Parquet summary datasets in datalake_gold/:
+Reads all accumulated Silver Parquet files from data/lakes/silver/ as a unified
+distributed DataFrame (spark.read.parquet("data/lakes/silver/")) and produces two
+Gold Parquet summary datasets in data/lakes/gold/:
 1. governance_YYYYMMDD_HHMMSS.parquet — Data Governance & Structural Health KPIs.
 2. storytelling_YYYYMMDD_HHMMSS.parquet — Functional User Storytelling & SAAI Aggregations.
 """
@@ -42,12 +42,9 @@ logging.basicConfig(
 )
 logger = logging.getLogger("src.gold_pyspark")
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-SILVER_DIR = PROJECT_ROOT / "datalake_silver"
-GOLD_DIR = PROJECT_ROOT / "datalake_gold"
-SAMPLES_DIR = PROJECT_ROOT / "workshop_1" / "samples"
+from src.paths import GOLD_DIR, SAMPLES_DIR, SILVER_DIR
 
-# Policy & matching parameters (documented in docs/hazard_definition.md)
+# Policy & matching parameters (documented in docs/final/hazard_definition.md)
 MATCH_MAX_DIST_KM: float = 100.0
 MATCH_MAX_TIME_SEC: float = 900.0
 PINNED_DEPTH_WARN_PCT: float = 25.0
@@ -268,7 +265,7 @@ def _normalize_legacy_nanos_parquets(silver_dir: Path) -> None:
 
 def ensure_multisource_silver_parquet(silver_dir: Path = SILVER_DIR) -> Path:
     """
-    Ensures datalake_silver/ contains a multi-source Silver Parquet partition
+    Ensures data/lakes/silver/ contains a multi-source Silver Parquet partition
     (USGS FDSN, EMSC FDSN, USGS Real-Time, GDACS XML) with the uniform 13-column
     Silver schema so PySpark folder reads cover all validated agencies.
     """
@@ -421,9 +418,9 @@ def run_gold_pipeline(
 ) -> Tuple[Path, Path]:
     """
     Executes the full Silver-to-Gold PySpark transformation:
-    1. Reads all Parquet files in datalake_silver/ via spark.read.parquet().
-    2. Computes Data Governance KPIs -> datalake_gold/governance_YYYYMMDD_HHMMSS.parquet
-    3. Computes Storytelling & SAAI Aggregations -> datalake_gold/storytelling_YYYYMMDD_HHMMSS.parquet
+    1. Reads all Parquet files in data/lakes/silver/ via spark.read.parquet().
+    2. Computes Data Governance KPIs -> data/lakes/gold/governance_YYYYMMDD_HHMMSS.parquet
+    3. Computes Storytelling & SAAI Aggregations -> data/lakes/gold/storytelling_YYYYMMDD_HHMMSS.parquet
     """
     ensure_multisource_silver_parquet(silver_dir)
     parquet_files = sorted(silver_dir.glob("*.parquet"))

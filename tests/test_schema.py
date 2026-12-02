@@ -5,7 +5,7 @@ Unit tests validating the canonical database DDL schema.
 import unittest
 from pathlib import Path
 
-SCHEMA_FILE = Path(__file__).resolve().parent.parent / "sql" / "schema.sql"
+SCHEMA_FILE = Path(__file__).resolve().parent.parent / "scripts" / "sql" / "schema.sql"
 
 class TestSchema(unittest.TestCase):
     

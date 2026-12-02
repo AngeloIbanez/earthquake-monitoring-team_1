@@ -1,6 +1,6 @@
 """
 Unified visual theme, colorblind-safe palettes, policy constants, and figure
-styling helpers for Team 1 Earthquake Activity Monitoring dashboards (`dashboard/theme.py`).
+styling helpers for Team 1 Earthquake Activity Monitoring dashboards (`src/dashboard/theme.py`).
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ FONT_FAMILY = "Inter, Segoe UI, system-ui, -apple-system, sans-serif"
 GOV_SOURCE_NOTE = "Source: Gold Layer — USGS, EMSC & GDACS Curated Telemetry"
 STORY_SOURCE_NOTE = "Source: USGS, EMSC & GDACS Global Seismic Monitoring Networks"
 
-# Policy thresholds documented in docs/hazard_definition.md (Section 4)
+# Policy thresholds documented in docs/final/hazard_definition.md (Section 4)
 SAAI_THRESHOLDS: Dict[str, float] = {
     "ELEVATED": 1.0,
     "HIGH": 2.0,

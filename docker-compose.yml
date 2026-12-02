@@ -13,15 +13,11 @@ x-airflow-common: &airflow-common
     PYTHONPATH: /opt/airflow
     JAVA_HOME: /usr/lib/jvm/default-java
   volumes:
-    - ./airflow/dags:/opt/airflow/dags
-    - ./datalake_bronze:/opt/airflow/datalake_bronze
-    - ./datalake_silver:/opt/airflow/datalake_silver
-    - ./datalake_gold:/opt/airflow/datalake_gold
+    - ./src/pipelines/airflow/dags:/opt/airflow/dags
     - ./src:/opt/airflow/src
-    - ./config:/opt/airflow/config
-    - ./sql:/opt/airflow/sql
+    - ./scripts/sql:/opt/airflow/scripts/sql:ro
     - ./data:/opt/airflow/data
-    - ./workshop_1:/opt/airflow/workshop_1
+    - ./docs/workshops/workshop_1/samples:/opt/airflow/docs/workshops/workshop_1/samples:ro
   user: "${AIRFLOW_UID:-50000}:0"
   depends_on: &airflow-depends
     postgres:
@@ -38,7 +34,7 @@ services:
       - "5440:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ./init-db:/docker-entrypoint-initdb.d
+      - ./scripts/sql/init-db:/docker-entrypoint-initdb.d
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U airflow"]
       interval: 5s
@@ -77,19 +73,19 @@ services:
 
   dashboard-governance:
     image: earthquake-monitoring-airflow:2.10.4
-    command: python -m dashboard.governance_app
+    command: python -m src.dashboard.governance_app
     ports:
       - "8050:8050"
     environment:
       PYTHONPATH: /opt/airflow
-      GOLD_DIR: /opt/airflow/datalake_gold
+      GOLD_DIR: /opt/airflow/data/lakes/gold
       DASH_HOST: 0.0.0.0
       DASH_PORT: "8050"
       GOVERNANCE_HOST: 0.0.0.0
       GOVERNANCE_PORT: "8050"
     volumes:
-      - ./dashboard:/opt/airflow/dashboard
-      - ./datalake_gold:/opt/airflow/datalake_gold:ro
+      - ./src:/opt/airflow/src:ro
+      - ./data/lakes/gold:/opt/airflow/data/lakes/gold:ro
       - ./docs:/opt/airflow/docs:ro
     depends_on:
       airflow-webserver:
@@ -97,19 +93,19 @@ services:
 
   dashboard-storytelling:
     image: earthquake-monitoring-airflow:2.10.4
-    command: python -m dashboard.storytelling_app
+    command: python -m src.dashboard.storytelling_app
     ports:
       - "8051:8051"
     environment:
       PYTHONPATH: /opt/airflow
-      GOLD_DIR: /opt/airflow/datalake_gold
+      GOLD_DIR: /opt/airflow/data/lakes/gold
       DASH_HOST: 0.0.0.0
       DASH_PORT: "8051"
       STORYTELLING_HOST: 0.0.0.0
       STORYTELLING_PORT: "8051"
     volumes:
-      - ./dashboard:/opt/airflow/dashboard
-      - ./datalake_gold:/opt/airflow/datalake_gold:ro
+      - ./src:/opt/airflow/src:ro
+      - ./data/lakes/gold:/opt/airflow/data/lakes/gold:ro
       - ./docs:/opt/airflow/docs:ro
     depends_on:
       airflow-webserver:

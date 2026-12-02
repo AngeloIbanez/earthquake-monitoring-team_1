@@ -13,10 +13,10 @@ import pandas as pd
 
 from src.models import CanonicalEvent, EarthquakeDetail
 from src.matching import build_cross_source_event_groups
-from ingest import _filter_by_watermark_window
+from src.pipelines.ingest import _filter_by_watermark_window
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-GOLD_DIR = PROJECT_ROOT / "datalake_gold"
+GOLD_DIR = PROJECT_ROOT / "data" / "lakes" / "gold"
 
 
 class TestWorkshop3(unittest.TestCase):

@@ -1,8 +1,8 @@
 """
-Exclusive Gold Layer data loader and cache manager (`dashboard/gold_loader.py`).
+Exclusive Gold Layer data loader and cache manager (`src/dashboard/gold_loader.py`).
 
 Enforces Workshop #4 Golden Rule R1: all dashboard data is loaded strictly from
-`datalake_gold/governance_*.parquet` and `datalake_gold/storytelling_*.parquet`
+`data/lakes/gold/governance_*.parquet` and `data/lakes/gold/storytelling_*.parquet`
 using `pandas.read_parquet()`, selecting the latest snapshot by the UTC timestamp
 token embedded in the filename (`YYYYMMDD_HHMMSS`).
 """
@@ -20,8 +20,7 @@ import pandas as pd
 
 GoldKind = Literal["governance", "storytelling"]
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_GOLD_DIR = PROJECT_ROOT / "datalake_gold"
+from src.paths import GOLD_DIR as DEFAULT_GOLD_DIR
 STAMP_PATTERN = re.compile(r"(\d{8}_\d{6})")
 
 REQUIRED_COLUMNS: Dict[GoldKind, Set[str]] = {
@@ -141,7 +140,7 @@ def find_latest(kind: GoldKind, gold_dir: Optional[Path] = None) -> Path:
     if not candidates:
         raise GoldNotFoundError(
             f"No '{kind}_*.parquet' files found in '{target_dir}'. "
-            "Run the Airflow DAGs in sequence to populate datalake_gold/ before opening the dashboard."
+            "Run the Airflow DAGs in sequence to populate data/lakes/gold/ before opening the dashboard."
         )
     return candidates[-1]
 

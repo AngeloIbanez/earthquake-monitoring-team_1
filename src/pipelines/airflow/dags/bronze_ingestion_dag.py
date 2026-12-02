@@ -7,25 +7,24 @@ Extracts raw earthquake event data from multiple heterogeneous sources:
 2. EMSC Seismic Portal FDSN Web Service API (JSON)
 3. GDACS Real-Time Disaster Alert Feed (RSS 2.0 XML)
 
-Validates raw payloads and persists timestamped files into datalake_bronze/.
+Validates raw payloads and persists timestamped files into data/lakes/bronze/.
 """
 
 import json
 import logging
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 import requests
 from airflow.decorators import dag, task
 
 from src.extractors import USER_AGENT
+from src.paths import BRONZE_DIR
 
 logger = logging.getLogger("airflow.task")
 
 USGS_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
 EMSC_URL = "https://www.seismicportal.eu/fdsnws/event/1/query"
 GDACS_URL = "https://www.gdacs.org/xml/rss_24h.xml"
-BRONZE_DIR = Path("/opt/airflow/datalake_bronze")
 HTTP_HEADERS = {"User-Agent": USER_AGENT}
 
 
@@ -56,7 +55,7 @@ def _resolve_time_window(data_interval_start=None, data_interval_end=None, dag_r
         "retry_delay": timedelta(seconds=30),
     },
     tags=["bronze", "ingestion", "team_1", "earthquake", "multi-source"],
-    description="Fetch multi-source USGS, EMSC, and GDACS earthquake telemetry into datalake_bronze",
+    description="Fetch multi-source USGS, EMSC, and GDACS earthquake telemetry into data/lakes/bronze",
 )
 def bronze_ingestion_pipeline():
 
@@ -126,7 +125,7 @@ def bronze_ingestion_pipeline():
         gdacs_xml: str,
         **context,
     ) -> list:
-        """Persist validated USGS, EMSC, and GDACS raw files into datalake_bronze/."""
+        """Persist validated USGS, EMSC, and GDACS raw files into data/lakes/bronze/."""
         BRONZE_DIR.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         persisted_files = []

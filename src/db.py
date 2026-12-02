@@ -7,7 +7,6 @@ idempotent canonical event/earthquake upserts, quarantine storage, and status re
 import json
 import logging
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import List, Tuple, Dict, Any, Optional
 
 try:
@@ -20,10 +19,10 @@ except ImportError:
 
 from .config import get_db_connection_params
 from .models import CanonicalEvent, EarthquakeDetail
+from .paths import SCHEMA_PATH
 
 logger = logging.getLogger("src.db")
 
-SCHEMA_PATH = Path(__file__).resolve().parent.parent / "sql" / "schema.sql"
 
 
 def get_db_connection():
@@ -38,7 +37,7 @@ def get_db_connection():
 
 
 def ensure_schema(conn) -> None:
-    """Executes sql/schema.sql idempotently to ensure all canonical tables exist."""
+    """Executes scripts/sql/schema.sql idempotently to ensure all canonical tables exist."""
     if not SCHEMA_PATH.exists():
         raise FileNotFoundError(f"DDL schema file not found at {SCHEMA_PATH}")
     sql_ddl = SCHEMA_PATH.read_text(encoding="utf-8")
@@ -48,7 +47,7 @@ def ensure_schema(conn) -> None:
 
 
 def sync_sources(conn, sources_cfg: Dict[str, Any]) -> None:
-    """Synchronizes all configured data sources from config/sources.yaml into the 'source' table."""
+    """Synchronizes all configured data sources from src/settings/sources.yaml into the 'source' table."""
     rows = []
     for s_key, s_data in sources_cfg.items():
         s_id = s_data.get("id", s_key)

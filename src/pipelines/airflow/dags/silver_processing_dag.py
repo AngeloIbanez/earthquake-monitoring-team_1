@@ -2,12 +2,12 @@
 Silver Processing DAG — Team 1: Earthquake Activity Monitoring
 Data Analysis Programming — Semester 2026-II
 
-Monitors datalake_bronze/ for raw earthquake payloads (USGS GeoJSON, EMSC JSON, GDACS XML),
+Monitors data/lakes/bronze/ for raw earthquake payloads (USGS GeoJSON, EMSC JSON, GDACS XML),
 applies comprehensive data cleansing, normalization, deduplication, validation, and quarantine,
 outputs:
 1. Canonical relational records in PostgreSQL with per-source ingestion_run auditing.
 2. Curated relational records in PostgreSQL (earthquakes_curated) for backward compatibility.
-3. Traceable Parquet files in datalake_silver/ (earthquakes_silver_YYYYMMDD_HHMMSS.parquet).
+3. Traceable Parquet files in data/lakes/silver/ (earthquakes_silver_YYYYMMDD_HHMMSS.parquet).
 4. Chained trigger to gold_processing_dag (gated by ShortCircuitOperator cooldown).
 """
 
@@ -18,7 +18,6 @@ import logging
 import os
 import re
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 import pandas as pd
 from airflow.decorators import dag, task
@@ -30,13 +29,10 @@ from airflow.sensors.filesystem import FileSensor
 from psycopg2.extras import execute_values, Json
 
 from src.parsers import parse_usgs_geojson, parse_emsc_json, parse_gdacs_xml
+from src.paths import BRONZE_DIR, GOLD_DIR, SCHEMA_PATH as SCHEMA_FILE, SILVER_DIR
 
 logger = logging.getLogger("airflow.task")
 
-BRONZE_DIR = Path("/opt/airflow/datalake_bronze")
-SILVER_DIR = Path("/opt/airflow/datalake_silver")
-GOLD_DIR = Path("/opt/airflow/datalake_gold")
-SCHEMA_FILE = Path("/opt/airflow/sql/schema.sql")
 CONN_ID = "postgres_etl"
 DEFAULT_GOLD_MIN_INTERVAL_MINUTES = 15
 
@@ -154,7 +150,7 @@ def silver_processing_pipeline():
 
     @task
     def prepare_database():
-        """Ensure PostgreSQL canonical schema (sql/schema.sql) and earthquakes_curated exist."""
+        """Ensure PostgreSQL canonical schema (scripts/sql/schema.sql) and earthquakes_curated exist."""
         try:
             hook = PostgresHook(postgres_conn_id=CONN_ID)
             conn = hook.get_conn()
@@ -183,7 +179,7 @@ def silver_processing_pipeline():
 
     @task
     def find_and_parse_bronze_records() -> dict:
-        """Scan datalake_bronze/ for raw USGS, EMSC, and GDACS files, parse, and run validation gate."""
+        """Scan data/lakes/bronze/ for raw USGS, EMSC, and GDACS files, parse, and run validation gate."""
         BRONZE_DIR.mkdir(parents=True, exist_ok=True)
         bronze_files = sorted(
             list(BRONZE_DIR.glob("earthquakes_*.json"))
@@ -289,7 +285,7 @@ def silver_processing_pipeline():
 
     @task
     def persist_to_silver_parquet(curated_bundle: dict) -> str:
-        """Write curated records to a timestamped Parquet file in datalake_silver/ with uniform 13-column schema."""
+        """Write curated records to a timestamped Parquet file in data/lakes/silver/ with uniform 13-column schema."""
         curated_records = curated_bundle.get("valid", [])
         if not curated_records:
             logger.info("No curated records to write to Parquet.")
@@ -597,7 +593,7 @@ def silver_processing_pipeline():
 
     wait_for_bronze_files = FileSensor(
         task_id="wait_for_bronze_files",
-        filepath="datalake_bronze/earthquakes_*.json",
+        filepath="data/lakes/bronze/earthquakes_*.json",
         fs_conn_id="fs_default",
         poke_interval=15,
         timeout=300,

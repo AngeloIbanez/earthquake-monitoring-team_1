@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-Informational Entry-Point Directory for Team 1 Dash Applications (`dashboard/app.py`).
+Informational Entry-Point Directory for Team 1 Dash Applications (`src/dashboard/app.py`).
 
 Workshop #4 replaces the initial static prototype with two strictly independent
 Plotly Dash web applications powered exclusively by curated Gold Parquet summaries:
 
 1. Data Governance Dashboard (Technical Data Engineering View):
-   - Module: `dashboard/governance_app.py`
+   - Module: `src/dashboard/governance_app.py`
    - Default URL: `http://localhost:8050` (`GOVERNANCE_PORT`)
 
 2. Seismic Hazard Storytelling Dashboard (Dr. Elena Vance — Chief Seismic Risk Officer):
-   - Module: `dashboard/storytelling_app.py`
+   - Module: `src/dashboard/storytelling_app.py`
    - Default URL: `http://localhost:8051` (`STORYTELLING_PORT`)
 """
 
@@ -25,13 +25,13 @@ from typing import Dict, List
 DASHBOARD_ENTRYPOINTS: Dict[str, Dict[str, str]] = {
     "governance": {
         "name": "Data Governance & Structural Health Dashboard",
-        "script": "dashboard/governance_app.py",
+        "script": "src/dashboard/governance_app.py",
         "url": "http://localhost:8050",
         "audience": "Data Engineering & Quality Operations",
     },
     "storytelling": {
         "name": "Seismic Hazard & Anomaly Storytelling Dashboard",
-        "script": "dashboard/storytelling_app.py",
+        "script": "src/dashboard/storytelling_app.py",
         "url": "http://localhost:8051",
         "audience": "Dr. Elena Vance — Chief Seismic Risk Officer",
     },
@@ -82,7 +82,7 @@ def main(argv: List[str] | None = None) -> int:
     if args.launch == "none":
         return 0
 
-    repo_root = Path(__file__).resolve().parents[1]
+    repo_root = Path(__file__).resolve().parents[2]
     targets = (
         ["governance", "storytelling"] if args.launch == "both" else [args.launch]
     )

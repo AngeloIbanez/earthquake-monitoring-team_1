@@ -1,5 +1,5 @@
 """
-Pure figure and KPI-extraction functions for the Governance Dashboard (`dashboard/figures_governance.py`).
+Pure figure and KPI-extraction functions for the Governance Dashboard (`src/dashboard/figures_governance.py`).
 
 All functions accept a `pandas.DataFrame` loaded from `governance_*.parquet` and
 return `plotly.graph_objects.Figure` or plain Python records, enabling deterministic

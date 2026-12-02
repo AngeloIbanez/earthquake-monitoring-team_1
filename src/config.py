@@ -8,7 +8,7 @@ from pathlib import Path
 import yaml
 from typing import Dict, Any
 
-DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "sources.yaml"
+from .paths import SOURCE_CONFIG as DEFAULT_CONFIG_PATH
 
 def load_sources_config(config_path: Path = DEFAULT_CONFIG_PATH) -> Dict[str, Any]:
     """Loads and validates the sources configuration YAML file."""

@@ -15,7 +15,6 @@ import logging
 import os
 import sys
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from typing import List, Tuple, Optional
 
 from src.config import load_sources_config
@@ -23,6 +22,7 @@ from src.models import CanonicalEvent, EarthquakeDetail
 from src.parsers import parse_usgs_geojson, parse_emsc_json, parse_gdacs_xml
 from src.extractors import fetch_historical_source, fetch_incremental_source, save_raw_payload
 from src.matching import build_cross_source_event_groups
+from src.paths import SAMPLES_DIR
 from src.db import (
     get_db_connection,
     ensure_schema,
@@ -45,13 +45,12 @@ logging.basicConfig(
 )
 logger = logging.getLogger("ingest")
 
-SAMPLES_DIR = Path(__file__).resolve().parent / "workshop_1" / "samples"
 
 
 def _load_sample_and_parse(
     s_id: str, mode: str, save_raw: bool = True
 ) -> Tuple[List[CanonicalEvent], List[EarthquakeDetail]]:
-    """Loads local sample files from workshop_1/samples/ and parses them into canonical models."""
+    """Loads local sample files from docs/workshops/workshop_1/samples/ and parses them into canonical models."""
     if "usgs" in s_id:
         sample_file = SAMPLES_DIR / (
             "usgs_historical_raw.json" if mode == "historical" else "usgs_incremental_raw.json"
@@ -409,7 +408,7 @@ def main():
     parser.add_argument(
         "--use-samples",
         action="store_true",
-        help="Read from local verified samples in workshop_1/samples/ instead of live HTTP endpoints",
+        help="Read from local verified samples in docs/workshops/workshop_1/samples/ instead of live HTTP endpoints",
     )
     parser.add_argument(
         "--dry-run",

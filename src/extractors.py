@@ -12,10 +12,10 @@ from pathlib import Path
 from typing import List, Tuple, Dict, Any, Optional, Union
 
 import requests
+from .paths import RAW_DIR as RAW_LANDING_DIR
 
 logger = logging.getLogger("src.extractors")
 
-RAW_LANDING_DIR = Path(__file__).resolve().parent.parent / "data" / "raw"
 USER_AGENT = "UD-DataAnalysisProgramming-Team1-EarthquakeMonitor/1.0 (https://github.com/AngeloIbanez/earthquake-monitoring-team_1)"
 
 

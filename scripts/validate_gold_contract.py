@@ -3,10 +3,10 @@
 Gold Layer Data Contract Validator — Workshop #4 (`scripts/validate_gold_contract.py`).
 
 Locates the latest `governance_YYYYMMDD_HHMMSS.parquet` and
-`storytelling_YYYYMMDD_HHMMSS.parquet` files in `datalake_gold/` ordered strictly
+`storytelling_YYYYMMDD_HHMMSS.parquet` files in `data/lakes/gold/` ordered strictly
 by the UTC timestamp embedded in the filename (never by filesystem mtime) and
 verifies all schema, nullability, physical range, and cross-file conservation
-invariants defined in `docs/gold_contract_w4.md`.
+invariants defined in `docs/workshops/workshop_4/gold_contract_w4.md`.
 
 Exits with code 0 on full compliance or code 1 if any invariant fails.
 """
@@ -23,7 +23,7 @@ from typing import List, Tuple
 import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_GOLD_DIR = Path(os.getenv("GOLD_DIR", str(PROJECT_ROOT / "datalake_gold")))
+DEFAULT_GOLD_DIR = Path(os.getenv("GOLD_DIR", str(PROJECT_ROOT / "data" / "lakes" / "gold")))
 STAMP_RE = re.compile(r"(\d{8}_\d{6})")
 
 REQUIRED_GOV_COLUMNS = {

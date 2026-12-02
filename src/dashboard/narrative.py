@@ -1,6 +1,6 @@
 """
 Deterministic, template-based narrative generator for the Seismic Hazard
-Storytelling Dashboard (`dashboard/narrative.py`).
+Storytelling Dashboard (`src/dashboard/narrative.py`).
 
 Audience: Dr. Elena Vance, Chief Seismic Risk Officer (Civil Protection & Emergency Preparedness).
 All numbers are computed dynamically from the curated Storytelling summary dataset and active UI filters.
