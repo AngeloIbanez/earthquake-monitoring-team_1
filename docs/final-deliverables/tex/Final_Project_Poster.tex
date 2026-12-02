@@ -1,0 +1,174 @@
+% Adapted from the Team 1 Multimedia poster's LaTeX layout.
+% Build twice with pdflatex for absolute page positioning.
+\RequirePackage{fix-cm}
+\documentclass{article}
+\usepackage[paperwidth=100cm,paperheight=150cm,margin=0pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{tgtermes,amsmath,amssymb,tikz}
+\usetikzlibrary{arrows.meta}
+\pagestyle{empty}
+\definecolor{navy}{HTML}{11283F}
+\definecolor{deepblue}{HTML}{1D3F60}
+\definecolor{blue}{HTML}{295A83}
+\definecolor{mediumblue}{HTML}{6285A0}
+\definecolor{ink}{HTML}{1A2B39}
+\definecolor{muted}{HTML}{455B6D}
+\definecolor{rulegray}{HTML}{A7B9C6}
+\definecolor{mist}{HTML}{EAF0F4}
+\definecolor{ice}{HTML}{F3F6F8}
+\definecolor{paper}{HTML}{FCFDFD}
+\newcommand{\titlefont}{\bfseries\fontsize{106}{114}\selectfont}
+\newcommand{\sectiontype}{\bfseries\fontsize{51}{60}\selectfont}
+\newcommand{\bodytype}{\fontsize{38}{49}\selectfont}
+\newcommand{\labeltype}{\bfseries\fontsize{33}{41}\selectfont}
+\newcommand{\smalltype}{\fontsize{31}{39}\selectfont}
+\newcommand{\tinytype}{\fontsize{26}{34}\selectfont}
+\newcommand{\metric}{\bfseries\fontsize{60}{69}\selectfont}
+\newcommand{\energypercent}{\bfseries\fontsize{45}{49}\selectfont}
+
+% Coordinates are centimeters from the upper-left corner, y increasing down.
+\newcommand{\sectionat}[4]{%
+  \node[anchor=north,inner sep=0,text=deepblue,font=\sectiontype] at ({#1+#3/2},#2) {#4};
+  \draw[rulegray,line width=1.75pt] (#1,{#2+2.65}) -- ({#1+#3},{#2+2.65});%
+}
+\newcommand{\bodyat}[4]{%
+  \node[anchor=north west,inner sep=0,text=ink,text width=#3,align=left,font=\bodytype]
+    at (#1,#2) {#4};%
+}
+\newcommand{\smallat}[4]{%
+  \node[anchor=north west,inner sep=0,text=muted,text width=#3,align=left,font=\smalltype]
+    at (#1,#2) {#4};%
+}
+\newcommand{\labelat}[3]{%
+  \node[anchor=north west,inner sep=0,text=deepblue,font=\labeltype] at (#1,#2) {#3};%
+}
+\newcommand{\flowstep}[3]{%
+  \fill[ice] (6,#1) rectangle (47.5,{#1+4.4});
+  \fill[blue] (6,#1) rectangle (6.24,{#1+4.4});
+  \node[anchor=west,inner sep=0,text=deepblue,font=\labeltype] at (7.5,{#1+2.2}) {#2};
+  \node[anchor=east,inner sep=0,text=muted,font=\smalltype] at (46,{#1+2.2}) {#3};%
+}
+\newcommand{\feedrow}[4]{%
+  \node[anchor=west,inner sep=0,text=ink,font=\smalltype] at (6,#1) {#2};
+  \node[anchor=west,inner sep=0,text=ink,font=\smalltype] at (22,#1) {#3};
+  \node[anchor=east,inner sep=0,text=ink,font=\smalltype] at (47.5,#1) {#4};
+  \draw[rulegray,line width=0.8pt] (6,{#1+1.25}) -- (47.5,{#1+1.25});%
+}
+\begin{document}
+\null
+\begin{tikzpicture}[remember picture,overlay]
+\begin{scope}[shift={(current page.north west)},x=1cm,y=-1cm]
+\fill[paper] (0,0) rectangle (100,150);
+\fill[navy] (0,0) rectangle (100,24.6);
+\fill[mediumblue] (0,24.6) rectangle (100,25);
+\node[anchor=north,inner sep=0,align=center,text=white,font=\titlefont]
+  at (50,4.1) {Earthquake Activity Monitoring\\Across Seismic Catalogs};
+\node[anchor=north,inner sep=0,text=mist,font=\fontsize{45}{55}\selectfont]
+  at (50,13.8) {Event reconciliation and retrospective analysis of estimated energy};
+\node[anchor=north,inner sep=0,text=white,font=\fontsize{37}{45}\selectfont]
+  at (50,18.25) {Juan Córdoba (20211020097)\quad Mauricio Sánchez (20212020045)\quad Angelo Ibáñez (20212020007)};
+\node[anchor=north,inner sep=0,text=mist,font=\smalltype]
+  at (50,20.6) {Universidad Distrital Francisco José de Caldas\qquad Data Analysis Programming, 2026-II};
+\draw[rulegray,line width=1.1pt] (50,29) -- (50,140);
+
+% Left column
+\sectionat{5}{29}{43.5}{Introduction}
+\bodyat{6}{33.1}{41.5cm}{Earthquake catalogs vary in regional coverage. Real-time feeds cover short time windows [1], and several agencies can report the same earthquake. Daily counts give small and large events equal weight.}
+
+\sectionat{5}{43.3}{43.5}{Goal}
+\bodyat{6}{47.4}{41.5cm}{How can several catalogs support a clearer view of daily seismic activity? The system integrates agency reports and presents daily counts alongside estimated radiated energy.}
+
+\sectionat{5}{56.5}{43.5}{Proposed Solution}
+\flowstep{60.7}{Sources}{USGS, EMSC and GDACS}
+\flowstep{66.3}{Bronze}{Store original records}
+\flowstep{71.9}{Silver + PostgreSQL}{Validate records and remove repeated IDs}
+\flowstep{77.5}{Gold}{Group matches and calculate daily scores}
+\flowstep{83.1}{Dashboards}{Read prepared Gold snapshots}
+\foreach \y in {65.1,70.7,76.3,81.9}{
+  \draw[mediumblue,line width=2.0pt,-{Stealth[length=0.38cm]}] (27,{\y+0.12}) -- (27,{\y+1.08});
+}
+\bodyat{6}{89.3}{41.5cm}{Cross-agency matching uses limits of 100 km and 15 minutes. The Seismic Activity Anomaly Index (SAAI) combines standardized daily counts and the logarithm of daily estimated energy.}
+\node[anchor=north,inner sep=0,text=deepblue,font=\fontsize{44}{55}\selectfont]
+  at (26.75,96.55) {$\mathrm{SAAI}_t=0.4 Z_N(t)+0.6 Z_E(t)\qquad E_i=10^{4.8+1.5M_i}\,\mathrm{J}\ \text{[2]}$};
+
+\sectionat{5}{102.25}{43.5}{Experiments}
+\smallat{6}{106.25}{41.5cm}{Four source feeds supplied the final data snapshot. The checks covered ingest, record quality and daily summaries.}
+\node[anchor=west,inner sep=0,text=deepblue,font=\labeltype] at (6,112.05) {Agency};
+\node[anchor=west,inner sep=0,text=deepblue,font=\labeltype] at (22,112.05) {Feed};
+\node[anchor=east,inner sep=0,text=deepblue,font=\labeltype] at (47.5,112.05) {Format};
+\draw[rulegray,line width=1.4pt] (6,113.25) -- (47.5,113.25);
+\feedrow{114.6}{USGS}{Historical}{GeoJSON}
+\feedrow{117.1}{EMSC}{Historical}{JSON}
+\feedrow{119.6}{USGS}{Realtime}{GeoJSON}
+\feedrow{122.1}{GDACS}{Realtime}{RSS}
+\labelat{6}{126.15}{Check}
+\node[anchor=north east,inner sep=0,text=deepblue,font=\labeltype] at (47.5,126.15) {Outcome};
+\draw[rulegray,line width=1.4pt] (6,128.03) -- (47.5,128.03);
+\foreach \y/\descr/\value in {
+  129.5/{Deduplicate snapshot rows}/{13,870 to 4,314},
+  132.05/{Validate coordinates and magnitudes}/{100\% in range},
+  134.6/{Repeat incremental ingest}/{Zero new rows},
+  137.15/{Run offline test suite}/{29 of 29 passed}}{
+  \node[anchor=west,inner sep=0,text=ink,font=\smalltype] at (6,\y) {\descr};
+  \node[anchor=east,inner sep=0,text=ink,font=\smalltype] at (47.5,\y) {\value};
+}
+\smallat{6}{140.7}{41.5cm}{Final data snapshot: 27 November 2026, 21:00 UTC.}
+
+% Right column
+\sectionat{51.5}{29}{43.5}{Results}
+\labelat{52.5}{33.1}{Reports with magnitude $M\geq5.5$}
+\smallat{52.5}{35.2}{41.5cm}{94 of 4,314 catalog records after removing repeated IDs.}
+\node[anchor=west,inner sep=0,text=ink,font=\smalltype] at (52.5,39.2) {Share of records};
+\node[anchor=east,inner sep=0,text=deepblue,font=\energypercent] at (94,39.2) {2.18\%};
+\fill[mist] (52.5,40.65) rectangle (94,42.35);
+\fill[mediumblue] (52.5,40.65) rectangle (53.4047,42.35);
+\node[anchor=west,inner sep=0,text=ink,font=\smalltype] at (52.5,45.25) {Share of estimated energy};
+\node[anchor=east,inner sep=0,text=deepblue,font=\energypercent] at (94,45.25) {80.54\%};
+\fill[mist] (52.5,46.75) rectangle (94,48.45);
+\fill[blue] (52.5,46.75) rectangle (85.9241,48.45);
+\node[anchor=north west,inner sep=0,text=muted,font=\tinytype] at (52.5,49) {0\%};
+\node[anchor=north east,inner sep=0,text=muted,font=\tinytype] at (94,49) {100\%};
+
+\fill[ice] (52.5,53.3) rectangle (94,69.4);
+\draw[rulegray,line width=1.3pt] (73.25,55) -- (73.25,67.6);
+\node[anchor=north west,inner sep=0,text=deepblue,font=\metric] at (54.25,55.05) {37.18\%};
+\smallat{54.25}{58.4}{17.6cm}{of catalog records listed a depth of exactly 10 km (1,604 records). A null check misses this concentration.}
+\node[anchor=north west,inner sep=0,text=deepblue,font=\metric] at (75.05,55.05) {702};
+\smallat{75.05}{58.4}{17.2cm}{cross-agency groups from 764 matched pairs. Median offsets were 5.00 km and 0.435 s.};
+
+\labelat{52.5}{72.3}{Daily activity on two November dates}
+\smallat{52.5}{74.4}{41.5cm}{The energy estimate for 16 November was 34.6 times the estimate for 3 November, despite fewer reports.}
+\node[anchor=north west,inner sep=0,text=muted,font=\tinytype] at (52.5,79.1) {SAAI score};
+\draw[rulegray,line width=1.2pt] (56.5,97.2) -- (94,97.2);
+\draw[rulegray,line width=1.2pt] (56.5,83.2) -- (56.5,97.2);
+\draw[mediumblue,line width=1.35pt,dash pattern=on 5pt off 4pt] (56.5,90.2) -- (94,90.2);
+\node[anchor=east,inner sep=0,text=muted,font=\tinytype] at (55.9,97.2) {0};
+\node[anchor=east,inner sep=0,text=muted,font=\tinytype] at (55.9,90.2) {1.0};
+\node[anchor=east,inner sep=0,text=muted,font=\tinytype] at (55.9,83.2) {2.0};
+\fill[mediumblue] (63.3,92.559) rectangle (68.5,97.2);
+\fill[blue] (80.5,86.56) rectangle (85.7,97.2);
+\node[anchor=south,inner sep=0,text=deepblue,font=\labeltype] at (65.9,92.1) {0.66 (Normal)};
+\node[anchor=south,inner sep=0,text=deepblue,font=\labeltype] at (83.1,86.15) {1.52 (Elevated)};
+\node[anchor=north east,inner sep=0,text=muted,font=\tinytype] at (94,90.65) {Elevated at 1.0};
+\node[anchor=north,inner sep=0,align=center,text=ink,font=\smalltype] at (65.9,98.35)
+  {3 Nov 2026\\302 records, max. $M$ 5.4};
+\node[anchor=north,inner sep=0,align=center,text=ink,font=\smalltype] at (83.1,98.35)
+  {16 Nov 2026\\228 records, max. $M$ 6.6};
+\fill[mist] (52.5,104.45) rectangle (94,111.1);
+\node[anchor=west,inner sep=0,text=navy,text width=38.1cm,align=left,font=\smalltype]
+  at (54.2,107.77) {\textbf{Scope of use.} SAAI is a retrospective monitoring measure. It does not predict earthquakes or tsunamis.};
+
+\sectionat{51.5}{113.6}{43.5}{Conclusions}
+\bodyat{52.5}{117.65}{41.5cm}{Matching linked reports across agencies, and estimated energy added context to daily counts. Regional coverage and mixed magnitude scales affect interpretation. Future work includes magnitude harmonization [3] and spatial joins with tectonic plates.}
+
+\sectionat{51.5}{129.2}{43.5}{Bibliography}
+\smallat{52.5}{133}{41.5cm}{[1] U.S. Geological Survey, \textit{Real-time GeoJSON Feeds}.\\{}
+[2] B. Gutenberg and C. F. Richter, \textit{Magnitude and Energy of Earthquakes}, 1956.\\{}
+[3] E. M. Scordilis, \textit{Empirical Global Relations Converting $M_S$ and $m_b$ to Moment Magnitude}, 2006.}
+
+\fill[navy] (0,145.2) rectangle (100,150);
+\node[anchor=west,inner sep=0,text=white,font=\smalltype] at (5,147.6) {Team 1};
+\node[anchor=east,inner sep=0,text=mist,font=\smalltype] at (95,147.6) {Final project\qquad 2 December 2026};
+\end{scope}
+\end{tikzpicture}
+\end{document}

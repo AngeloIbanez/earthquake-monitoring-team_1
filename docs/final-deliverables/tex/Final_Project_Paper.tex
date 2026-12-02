@@ -1,0 +1,279 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[cmex10]{amsmath}
+\usepackage{cite,booktabs,tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{same}
+\definecolor{navy}{HTML}{183657}
+\definecolor{blue}{HTML}{2874A6}
+\definecolor{pale}{HTML}{EAF2F8}
+\definecolor{slate}{HTML}{526579}
+
+\title{Multi-Source Earthquake Monitoring:\\
+Catalog Reconciliation and Seismic Activity Analysis}
+\author{\IEEEauthorblockN{Juan Córdoba, Mauricio Sánchez, and Angelo Ibáñez}
+\IEEEauthorblockA{Computer Engineering, Universidad Distrital Francisco José de Caldas, Bogotá, Colombia\\
+Data Analysis Programming, 2026-II\\
+Student IDs: 20211020097, 20212020045, and 20212020007}}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+Earthquake feeds differ in coverage and format, and daily counts alone give an incomplete picture of the energy released.
+The monitoring system integrates four feeds, groups likely reports of the same earthquake, and compares daily counts with estimated radiated energy.
+In the final snapshot, 37.18\% of 4,314 source records had a reported depth of 10~km, 764 cross-source matches formed 702 groups, and the 2.18\% of records with magnitude at least 5.5 accounted for 80.54\% of the estimated energy.
+\end{abstract}
+\begin{IEEEkeywords}
+earthquake catalogs, data quality, event reconciliation, seismic monitoring
+\end{IEEEkeywords}
+
+\section{Introduction}
+An earthquake may appear in several catalogs with slightly different origin times, epicenters, depths, and magnitudes. Agencies use different station networks and processing methods, so the same earthquake can have several reported locations. Nearby records may describe that one earthquake or separate events clustered in time. A monitoring system that combines feeds needs to preserve what each source reported and make the evidence for grouping those reports visible.
+
+The U.S. Geological Survey (USGS) provides a searchable event catalog and rolling GeoJSON feeds for recent activity~\cite{usgs,usgsrt}. The Euro-Mediterranean Seismological Centre (EMSC) provides historical queries through its Seismic Portal~\cite{emsc}. The Global Disaster Alert and Coordination System (GDACS) distributes alert records through an RSS feed~\cite{gdacs}. Historical queries retrieve records for defined intervals. Rolling feeds permit regular collection of recent reports and revisions. When these files accumulate, the same source identifier can occur across multiple snapshots. This form of overlap is handled by deduplication within source identifiers, while reports from different agencies require a matching procedure.
+
+Depth illustrates another integration problem. A numeric value can satisfy the data schema and offer limited information about the earthquake's true focus. For example, a default depth can pass a general range check. A quality assessment based only on missing values can therefore overstate the usefulness of the depth field. Flagging repeated values that may represent defaults helps analysts judge whether reported depths support a particular comparison.
+
+The energy released by earthquakes rises rapidly with magnitude. The work of Gutenberg and Richter provides the historical basis for the link between magnitude and radiated energy~\cite{gr}. Magnitude-based energy estimates offer a way to compare records in a catalog~\cite{bormann}. Agencies can report different magnitude scales. Scordilis, for instance, established empirical conversions from surface-wave and body-wave magnitude to moment magnitude~\cite{scordilis}. Such differences matter because the conversion from magnitude to energy is exponential. A large number of small events may dominate a daily count, while a few large events dominate the estimated energy. Examining the two measures together provides more context for reviewing past activity.
+
+The system uses the layered Medallion architecture~\cite{medallion} to separate raw inputs, validated records, and analytical summaries. Apache Airflow schedules collection and processing~\cite{airflow}, Apache Spark builds analytical tables~\cite{spark}, and Dash presents separate views of data quality and seismic activity~\cite{dash}. The study asks what a multi-source pipeline reveals about overlap, reporting quality, and the difference between daily counts and estimated energy. It evaluates the final published snapshots and uses two November dates to illustrate the daily comparison.
+
+\section{Methods and Materials}
+\subsection{Input feeds and evaluation snapshot}
+
+Table~\ref{tab:feeds} lists the four configured feeds. The historical connectors query monthly intervals and split any interval that exceeds its configured record limit. Requests that receive a recoverable server or rate-limit error follow an exponential retry schedule. Incremental collection uses overlapping intervals of 24~h for the USGS feed and 48~h for GDACS to account for revisions and delayed records. The configured polling intervals are 5~min and 15~min, respectively. These settings describe the connectors. The evaluation uses saved snapshots rather than new live requests.
+
+\begin{table}[t]
+\caption{Configured feeds and collection settings}
+\label{tab:feeds}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llll}
+\toprule
+Feed & Mode & Format & Limit or cadence \\
+\midrule
+USGS FDSN & Historical & GeoJSON & 20,000/request \\
+EMSC FDSN & Historical & JSON & 10,000/request \\
+USGS recent & Incremental & GeoJSON & 5 min \\
+GDACS alerts & Incremental & RSS/XML & 15 min \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The evaluated corpus consists of 18 Silver Parquet files and the corresponding Governance and Storytelling Gold snapshots published on 27 November 2026 at 21:00:24 UTC. The snapshot suffix is \texttt{20261127\_210024}, and the evaluated project revision is \texttt{58cf272}. The retained records cover 48 observed UTC dates between 1 January and 27 November 2026. Those dates define the observed sample, since the data do not provide continuous daily coverage across that period. Gold summarizes source records after removing repeat occurrences of the same identifier. The feeds are configured for worldwide coverage, but the date range and the reporting threshold of each source determine which parts of that coverage are represented in the snapshot. A separate matching analysis estimates which records from different agencies describe the same earthquake. The project uses two audiences to guide the design. The governance view is intended for technical reviewers checking whether the published data should be used, while the activity view is intended to support retrospective review by a civil-protection analyst.
+
+\subsection{Architecture and validation}
+
+Fig.~\ref{fig:pipeline} shows the flow of data through the system. Bronze preserves the source payloads. Silver maps the origin time to UTC and the coordinates, magnitude, depth, and provenance to common fields. The canonical schema retains the native magnitude scale. A record with a missing magnitude is sent to quarantine, where PostgreSQL stores both the payload and the reason for rejection.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+stagebox/.style={draw=navy,fill=pale,rounded corners=2pt,align=center,text width=2.64cm,minimum height=1.17cm,inner sep=4pt,font=\small},
+link/.style={-{Latex[length=3mm]},very thick,draw=navy},node distance=0.35cm]
+\node[stagebox] (feeds) {\textbf{Sources}\\Four configured feeds};
+\node[stagebox,right=of feeds] (bronze) {\textbf{Bronze}\\Raw files};
+\node[stagebox,right=of bronze] (silver) {\textbf{Silver}\\Validated Parquet and PostgreSQL records};
+\node[stagebox,right=of silver] (gold) {\textbf{Gold}\\Quality and activity snapshots};
+\node[stagebox,right=of gold] (view) {\textbf{Dash}\\Governance and Storytelling};
+\draw[link] (feeds) -- (bronze);
+\draw[link] (bronze) -- (silver);
+\draw[link] (silver) -- (gold);
+\draw[link] (gold) -- (view);
+\end{tikzpicture}
+\caption{Processing path from four source feeds to two dashboards. Gold publishes separate Parquet snapshots for data quality and activity.}
+\label{fig:pipeline}
+\end{figure*}
+
+In PostgreSQL, a conflict rule on the source identifier updates a row when a revised record arrives. A content fingerprint helps distinguish revisions from repeat payloads. The ingestion watermark advances within a committed transaction so that a failed operation can be retried from a known point. Separate Parquet snapshots can still include repeated identifiers. Gold selects one record per identifier using descending source file, then descending raw origin time to break ties. Two post-validation checks then quantify completeness over 12 tracked fields and range compliance for coordinates and magnitude.
+
+The Governance Gold snapshot contains summaries of record completeness, overlap, and matching. The Storytelling Gold snapshot contains daily, regional, and agency activity summaries. The two Dash applications read from these published outputs. The Gold process can obtain a quarantine count from PostgreSQL and publish that count in the Governance snapshot. This keeps the dashboard's analytical input tied to the same set of published files.
+
+\subsection{Cross-agency event matching}
+
+Candidate pairs must come from different agencies. The historical and recent USGS feeds are therefore excluded from comparisons with one another. A pair passes the search gates when the great-circle distance between epicenters, $\Delta d$, is at most 100~km and the reported origin-time difference, $\Delta t$, is at most 900~s. The normalized cost is
+\begin{equation}
+D = \sqrt{\left(\frac{\Delta d}{100~\mathrm{km}}\right)^2+
+          \left(\frac{\Delta t}{900~\mathrm{s}}\right)^2}.
+\label{eq:distance}
+\end{equation}
+Within each feed-pair comparison, candidates are considered in ascending order of \eqref{eq:distance}. A pair is accepted when both records are still available in that comparison. Union--find then combines the selected links into connected groups. Three mutually connected reports, for example, contribute three pair links and one group.
+
+The evaluation reports accepted pairs, connected groups, the number of reports involved, and median offsets across accepted pairs. These offsets measure agreement between the accepted reports under the chosen search gates. Evaluating identification accuracy would require a separate reference set of confirmed matches and nonmatches.
+
+\subsection{Estimated energy and the activity index}
+
+For a source record $i$ with reported magnitude $M_i$, the system estimates radiated energy in joules as $\widehat E_i=10^{4.8+1.5M_i}$. It sums these estimates by UTC date to obtain $\widehat E_t$. The system standardizes the daily record count $N_t$ and $\log_{10}\max(\widehat E_t,1)$ using their respective population means and standard deviations over the observed dates. With $Z_N(t)$ and $Z_E(t)$ as the standardized terms, the Seismic Activity Anomaly Index (SAAI) is
+\begin{equation}
+\mathrm{SAAI}(t)=0.4Z_N(t)+0.6Z_E(t).
+\label{eq:saai}
+\end{equation}
+
+Gold uses boundaries of 1.0, 2.0, and 3.5 for the categories Normal, Elevated, High, and Critical, in ascending order. The weights and thresholds are project settings. A score describes the day relative to the observations used to calculate the baseline. Counts and energies use the same set of deduplicated source identifiers. One earthquake can contribute more than once when several agencies report it under different identifiers. The index is a retrospective monitoring aid and does not predict earthquakes or tsunamis.
+
+\section{Results \& Discussion}
+\subsection{Completeness and default-valued depth}
+
+The 18 Silver files contained 13,870 rows. Selecting one record per source identifier yielded 4,314 records and removed 9,556 repeat rows (68.90\%). All retained records met the coordinate and magnitude range checks. None of the 12 tracked fields contained explicit nulls. These measurements apply to the data after validation and deduplication. A record with missing magnitude is routed to quarantine, so the completeness of the accepted records does not establish completeness in the upstream feeds.
+
+Fig.~\ref{fig:depth} shows the fraction of records with a depth of 10.0~km. The check flagged 1,604 records, or 37.18\% of the corpus. The flag identifies a reported value that coincides with a commonly assigned default. Some earthquakes can have a true depth close to 10~km. This rate describes the concentration at that depth and cannot establish how many individual measurements are inaccurate. Comparisons around 10~km may need the original agency's depth-quality information. Retaining the records with a flag makes their locations and magnitudes available for other analyses. The largest retained reported magnitude was 6.8, and the largest reported depth was 651.7~km. Valid range checks and completeness checks should therefore be read alongside a characterization of the distribution. Reporting the most common default separately lets a reviewer distinguish unusual concentration from the presence of large but admissible values.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=0.066cm,y=1cm,font=\footnotesize]
+\fill[pale] (0,0) rectangle (100,.39);
+\fill[blue] (0,0) rectangle (37.18,.39);
+\draw[navy] (0,0) rectangle (100,.39);
+\node[white,font=\footnotesize\bfseries] at (18.59,.195) {37.18\%};
+\node[navy,font=\footnotesize\bfseries] at (68.59,.195) {62.82\%};
+\node[anchor=west] at (0,-.23) {At 10 km: 1,604 records};
+\node[anchor=east] at (100,-.23) {Other depths: 2,710 records};
+\end{tikzpicture}
+\caption{Reported depth of 10~km in the 4,314 deduplicated source records. The fixed-depth flag supplements explicit null checks.}
+\label{fig:depth}
+\end{figure}
+
+
+Table~\ref{tab:sourcequality} breaks down the fixed-depth flag by feed as classified in Gold. EMSC accounts for 1,199 of the 1,604 flagged records and has the highest within-feed share. The recent USGS feed contains 1,761 retained rows and has the lowest share. This difference has a practical consequence: aggregating depth without preserving provenance can turn a reporting convention concentrated in one feed into an apparent feature of the combined catalog.
+
+\begin{table}[t]
+\caption{Snapshot overlap and 10~km depth by feed}
+\label{tab:sourcequality}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.1pt}
+\begin{tabular}{lrrrr}
+\toprule
+Feed & Input rows & Retained & At 10 km & Share \\
+\midrule
+USGS FDSN & 6,067 & 1,250 & 333 & 26.64\% \\
+EMSC FDSN & 5,750 & 1,260 & 1,199 & 95.16\% \\
+USGS recent & 1,761 & 1,761 & 57 & 3.24\% \\
+GDACS alerts & 292 & 43 & 15 & 34.88\% \\
+\midrule
+Total & 13,870 & 4,314 & 1,604 & 37.18\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The classification uses identifier prefixes first and file provenance as a fallback. Rows assigned to USGS FDSN include 245 records without a configured feed prefix or EMSC or GDACS tokens in the source-file field. These rows contribute to the inherited USGS FDSN category under the current implementation. The per-feed values describe this classification rule, which should be kept in view if comparing source coverage or depth practices. The overall number of retained records and the overall fixed-depth share are independent of that fallback classification.
+
+
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[x=.043cm,y=.77cm,font=\footnotesize]
+\fill[pale] (0,1) rectangle (315,1.82);
+\foreach \y in {-3,-2,-1,0,1}{
+  \draw[slate!20] (0,\y) -- (315,\y);
+  \node[anchor=east] at (-1,\y) {\y};
+}
+\foreach \x in {0,50,100,150,200,250,300}{
+  \draw[slate!20] (\x,-3.15) -- (\x,1.82);
+  \node[anchor=north] at (\x,-3.15) {\x};
+}
+\draw[navy!70,densely dashed] (0,1) -- (315,1);
+\draw[navy] (0,1.82) -- (0,-3.15) -- (315,-3.15);
+\node[rotate=90] at (-21,-.67) {SAAI};
+\node[anchor=north] at (160,-3.61) {Daily source records};
+\node[anchor=west,navy] at (5,1.54) {Elevated};
+\foreach \count/\score in {53/0.227,28/0.483,35/-0.110,44/-0.134,18/-0.732,41/-0.099,35/0.425,33/-0.303,
+37/-0.302,38/0.482,25/-0.626,47/-0.241,54/0.346,36/-0.261,22/-0.177,55/0.200,
+22/-0.502,47/-0.317,52/0.181,57/0.155,50/0.222,28/0.158,20/-0.641,22/-0.641,
+24/-0.630,62/0.298,65/0.039,90/0.456,30/-0.058,32/-0.374,43/-0.083,262/0.293,
+302/0.663,262/-0.129,260/0.870,224/0.694,210/0.508,198/-0.143,55/0.510,256/0.664,
+228/1.520,8/-2.889,242/0.687,61/1.036,200/0.500,63/-0.572,55/-1.755,183/0.100} {
+  \fill[slate,opacity=.70] (\count,\score) circle[radius=1.1pt];
+}
+\fill[blue] (302,0.663) circle[radius=1.8pt];
+\draw[blue] (302,0.663) -- (286,0.02);
+\node[anchor=east,blue] at (286,0.02) {3 Nov: 0.663};
+\fill[blue] (228,1.520) circle[radius=1.8pt];
+\node[anchor=east,blue] at (224,1.52) {16 Nov: 1.520};
+\fill[blue] (61,1.036) circle[radius=1.8pt];
+\draw[blue] (61,1.036) -- (83,1.22);
+\node[anchor=west,blue] at (83,1.23) {21 Nov: 1.036};
+\end{tikzpicture}
+\caption{Daily source-record counts and SAAI scores for the 48 UTC dates present in the final Gold snapshot. The shaded band starts at the Elevated boundary of 1.0. Each point represents one observed date.}
+\label{fig:scatter}
+\end{figure*}
+
+\subsection{Agreement across agencies}
+
+The final matching run accepted 764 pairs and formed 702 multi-source groups involving 1,435 source records. In detail, 671 groups had two members and 31 had three. The median origin-time difference across the 764 pairs was 0.435~s, and the median epicentral distance was 5.00~km. The pair count describes accepted links between reports. The group count describes clusters of linked reports with at least two members, including linked triplets.
+
+The small median offsets show agreement among many accepted pairs under the specified rule. In a dense cluster, several candidates can satisfy both search gates. Once the greedy algorithm assigns a pair, the remaining choices in that feed comparison change. Transitive grouping can also link records for which no direct pair was accepted. A sample of manually reviewed events would permit estimates of how often the method forms a false link or misses an association.
+
+\subsection{Estimated energy and the November comparison}
+
+The 94 records with reported $M\geq 5.5$ made up 2.18\% of the 4,314 retained records and contributed 80.54\% of total estimated energy. Fig.~\ref{fig:energy} places the shares on the same percentage scale. Their denominators are the number of source records and the sum of their estimated energies, respectively. Both depend on agency coverage and which records remain after snapshot deduplication. The same threshold has been applied to all catalog magnitude fields, including estimates reported on different scales. The larger records have a disproportionate effect on the energy share because the magnitude conversion is exponential.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=.050cm,y=.61cm,font=\footnotesize]
+\foreach \x in {0,25,50,75,100}{
+  \draw[slate!25] (\x,0) -- (\x,2.4);
+  \node[below,text=slate] at (\x,0) {\x\%};
+}
+\node[anchor=east,align=right] at (-2,.72) {Estimated\\energy};
+\node[anchor=east] at (-2,1.85) {Records};
+\fill[blue] (0,.45) rectangle (80.54,1);
+\fill[navy] (0,1.58) rectangle (2.18,2.13);
+\node[white,anchor=east,font=\footnotesize\bfseries] at (79.54,.725) {80.54\%};
+\node[navy,anchor=west,font=\footnotesize\bfseries] at (3.3,1.85) {2.18\%};
+\end{tikzpicture}
+\caption{Share of source records and estimated radiated energy contributed by 94 reports with magnitude at least 5.5.}
+\label{fig:energy}
+\end{figure}
+
+Table~\ref{tab:dates} compares two dates in the final Gold time series. The corpus contained 302 reports on 3 November with a SAAI of 0.663 (Normal). On 16 November it contained 228 reports and the index reached 1.520 (Elevated). The latter date had a higher maximum reported magnitude, 6.6 compared with 5.4. The two dates rank in opposite order by count and by SAAI. The estimated daily energy was $3.03\times10^{13}$~J on 3 November and $1.05\times10^{15}$~J on 16 November, a roughly 35-fold difference. Fig.~\ref{fig:scatter} shows where these dates fall among all of the observed dates. Only two dates met the Elevated threshold in the final corpus. The second, 21 November, had 61 source reports and a SAAI of 1.036. Its estimated energy exceeded that of 16 November, while its smaller report count contributed less to the combined score. This illustrates how including estimated energy can change the interpretation of recorded activity. A larger, independently assessed sample would be required to determine how consistently the same thresholds provide useful classifications across regions.
+
+\begin{table}[t]
+\caption{Two observed UTC dates in the final Gold snapshot}
+\label{tab:dates}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrr}
+\toprule
+Date in 2026 & Records & $M_{\mathrm{max}}$ & SAAI & Category \\
+\midrule
+3 November & 302 & 5.4 & 0.663 & Normal \\
+16 November & 228 & 6.6 & 1.520 & Elevated \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\subsection{Dashboard behavior and technical validation}
+
+The final snapshot pair passed the repository publication contract checker. The checker compares the totals in the governance summary with the totals by source, magnitude band, and depth band. It also checks that the energy shares by magnitude band sum to 100\% within rounding tolerance and that reported coordinates in the significant-event view are within valid ranges. The Governance file contains 128 rows and 13 columns and lets a reviewer compare repeat-row rates, completeness checks, and fixed-depth flags. The Storytelling snapshot contains 282 rows and 25 columns, supporting linked date and region views of counts, magnitudes, and the activity index. A governance reviewer can distinguish a verified zero from a missing quarantine count because Gold records whether the database was available at computation time. The two views support different review tasks. A governance reviewer can inspect the 10~km depth flag before relying on a depth comparison. An activity reviewer can compare the daily count and energy terms behind a change in the displayed category. The separation between dashboards also keeps a raw rate of repeat snapshots out of the activity summary, where it could be mistaken for a measure of seismicity. Assessment of decision quality would require observations from representative users.
+
+All 29 offline tests passed. They cover normalization, quarantine, matching, publication contracts, dashboard routes, and ingestion behavior when records recur. Consecutive incremental runs reported zero new records on repeated inputs. Tests of revisions and watermark rollback address other aspects of ingestion behavior.
+
+\subsection{Scope of the findings}
+
+The corpus reflects the geographical and temporal coverage of its input feeds. All January dates are present, while November contains only selected dates. Gaps in the calendar have no score and do not contribute zero-count observations to the reference distribution. Dense monitoring networks can contribute many small events that other agencies may not report. The baseline also depends on the dates present in the snapshot, so adding observations can change previously calculated scores. Magnitude scales affect the estimates, and records grouped across agencies remain separate in the Gold energy totals. A record that contributes a high estimated energy likewise carries more influence when it appears as distinct source identifiers. Evaluating the effect of consolidation would require selecting a representative magnitude or propagating uncertainty across the members of each group. These factors limit comparisons across regions, periods, or catalogs built with different reporting thresholds.
+
+\clearpage
+\section{Conclusions}
+The monitoring system integrated four feeds and made source-record overlap and cross-agency agreement available for review. Its layered design allowed the same source snapshots to support acceptance checks and summaries of observed activity. Deduplication reduced the data to 4,314 source records, the depth check flagged 37.18\%, and 764 pairs formed 702 multi-source groups. The November comparison showed that a higher daily count can coincide with a lower activity index when estimated energy is included. The final snapshots provide traceable inputs for retrospective review of both data quality and activity.
+
+Future work could evaluate matching against an independently reviewed set and compare energy totals before and after consolidating multi-source groups. Magnitude harmonization could apply available conversions from $M_S$ and $m_b$ to moment magnitude before energy aggregation. PostGIS could associate epicenters with tectonic plate data for regional comparisons. A fixed reference period would make SAAI values easier to compare across releases.
+
+\IEEEtriggeratref{3}
+\begin{thebibliography}{11}
+\bibitem{usgs} U.S. Geological Survey, \textquotedblleft API documentation: Earthquake catalog.\textquotedblright\ [Online]. Available: \url{https://earthquake.usgs.gov/fdsnws/event/1/}
+\bibitem{usgsrt} U.S. Geological Survey, \textquotedblleft GeoJSON summary format.\textquotedblright\ [Online]. Available: \url{https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php}
+\bibitem{emsc} Euro-Mediterranean Seismological Centre, \textquotedblleft Seismic Portal: FDSN event web service.\textquotedblright\ [Online]. Available: \url{https://www.seismicportal.eu/fdsnws/event/1/}
+\bibitem{gdacs} European Commission Joint Research Centre, \textquotedblleft Global Disaster Alert and Coordination System: 24-hour RSS feed.\textquotedblright\ [Online]. Available: \url{https://www.gdacs.org/xml/rss_24h.xml}
+\bibitem{gr} B. Gutenberg and C.~F. Richter, \textquotedblleft Magnitude and energy of earthquakes,\textquotedblright\ \emph{Ann. Geophys.}, vol.~9, no.~1, pp. 1--15, 1956, doi: \href{https://doi.org/10.4401/ag-5590}{10.4401/ag-5590}.
+\bibitem{bormann} P. Bormann \emph{et al.}, \textquotedblleft Seismic sources and source parameters,\textquotedblright\ in \emph{New Manual of Seismological Observatory Practice 2}. Potsdam, Germany: GFZ, 2012, sec. 3.6.2, doi: \href{https://doi.org/10.2312/GFZ.NMSOP-2_ch3}{10.2312/GFZ.NMSOP-2\_ch3}.
+\bibitem{scordilis} E.~M. Scordilis, \textquotedblleft Empirical global relations converting $M_S$ and $m_b$ to moment magnitude,\textquotedblright\ \emph{J. Seismol.}, vol.~10, no.~2, pp. 225--236, 2006, doi: \href{https://doi.org/10.1007/s10950-006-9012-4}{10.1007/s10950-006-9012-4}.
+\bibitem{medallion} Databricks, \textquotedblleft What is the medallion lakehouse architecture?\textquotedblright\ [Online]. Available: \url{https://docs.databricks.com/aws/en/lakehouse/medallion}
+\bibitem{airflow} Apache Software Foundation, \textquotedblleft Airflow 2.10.4 documentation.\textquotedblright{} [Online]. Available: \href{https://airflow.apache.org/docs/apache-airflow/2.10.4/}{airflow.apache.org/docs/apache-airflow/2.10.4/}.
+\bibitem{spark} Apache Software Foundation, \textquotedblleft PySpark 3.5.3 documentation.\textquotedblright{} [Online]. Available: \href{https://spark.apache.org/docs/3.5.3/api/python/}{spark.apache.org/docs/3.5.3/api/python/}.
+\bibitem{dash} Plotly, \textquotedblleft Dash Python user guide.\textquotedblright\ [Online]. Available: \url{https://dash.plotly.com/}
+\end{thebibliography}
+\end{document}
