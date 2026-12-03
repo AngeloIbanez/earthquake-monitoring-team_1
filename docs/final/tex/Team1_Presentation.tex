@@ -164,8 +164,9 @@ Transform noisy multi-agency feeds into trusted, energy-weighted situational pos
 \end{scope}
 \end{tikzpicture}%
 }
-\vspace{0.15cm}
+\vspace{0.12cm}
 \begin{itemize}
+    \item \textbf{7 Canonical Tables:} \texttt{source}, \texttt{ingestion\_run}, \texttt{ingestion\_state}, \texttt{event}, \texttt{earthquake}, \texttt{event\_group}, \texttt{rejected\_record}.
     \item \textbf{Rule R1 (Gold Isolation):} Dashboards read exclusively read-only Gold Parquet snapshots.
 \end{itemize}
 \end{frame}
@@ -195,8 +196,8 @@ Transform noisy multi-agency feeds into trusted, energy-weighted situational pos
 \end{column}
 \end{columns}
 \vspace{0.3cm}
-\begin{block}{CLI Contract Verified}
-\texttt{--mode historical [--start --end]} \quad|\quad \texttt{--mode incremental} \quad|\quad \texttt{--mode status}
+\begin{block}{CLI Contract Verified (\texttt{python ingest.py} / \texttt{python -m src.pipelines.ingest})}
+\texttt{-{}-mode historical [-{}-start -{}-end]} \quad|\quad \texttt{-{}-mode incremental} \quad|\quad \texttt{-{}-mode status}
 \end{block}
 \end{frame}
 
@@ -278,10 +279,11 @@ D = \sqrt{\left(\frac{\Delta d}{100\text{ km}}\right)^2 + \left(\frac{\Delta t}{
 \end{block}
 \end{column}
 \begin{column}{0.49\textwidth}
-\begin{block}{Two Days in the Final Snapshot}
+\begin{block}{Two Days \& Historical vs.\ Current Baseline}
 \begin{itemize}
     \item \textbf{2026-11-03:} 302 records, $M_{\max}=5.4$ $\rightarrow$ \textit{Normal} ($0.663$).
-    \item \textbf{2026-11-16:} 228 records, $M_{\max}=6.6$ $\rightarrow$ \textit{Elevated} ($1.520$).
+    \item \textbf{2026-11-16:} 228 records, $M_{\max}=6.6$ $\rightarrow$ \textit{Elevated} ($1.520$, $34.6\times E$).
+    \item \textbf{Baseline vs.\ Rolling:} Archive $62.8$/day ($\mu_M=3.91$) vs.\ active feeds $138.8$/day ($\mu_M=1.82$).
 \end{itemize}
 \end{block}
 \end{column}
@@ -297,17 +299,19 @@ SAAI is a retrospective monitoring aid --- it \textbf{does not predict} earthqua
 % ======================================================================
 \begin{frame}{Data Governance Dashboard (\texttt{localhost:8050})}
 \begin{columns}[c,onlytextwidth]
-\begin{column}{0.62\textwidth}
+\begin{column}{0.63\textwidth}
 \centering
-\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{../../workshops/workshop_4/screenshots/03_governance_overview_kpis.png}
+\includegraphics[width=\textwidth,height=0.73\textheight,keepaspectratio]{../assets/poster_dash_gov.png}
 \end{column}
-\begin{column}{0.36\textwidth}
+\begin{column}{0.35\textwidth}
 \begin{itemize}
     \item \textbf{4,314} distinct catalog records from 13,870 Silver rows.
     \item \textbf{100.0\%} coordinate \& magnitude compliance.
-    \item \textbf{0.00\%} explicit nulls in tracked fields.
-    \item Gold reports the PostgreSQL quarantine count when available.
+    \item \textbf{0.00\%} explicit nulls; flags \textbf{37.18\%} pinned 10~km depths.
+    \item Live PostgreSQL quarantine count with safe \texttt{N/A} fallback.
 \end{itemize}
+\vspace{0.15cm}
+{\tiny\color{InstSlate}\textit{Preview from live Docker run; final snapshot totals verified at 4,314 / 13,870.}}
 \end{column}
 \end{columns}
 \end{frame}
@@ -317,16 +321,16 @@ SAAI is a retrospective monitoring aid --- it \textbf{does not predict} earthqua
 % ======================================================================
 \begin{frame}{Seismic Hazard Storytelling (\texttt{localhost:8051})}
 \begin{columns}[c,onlytextwidth]
-\begin{column}{0.62\textwidth}
+\begin{column}{0.63\textwidth}
 \centering
-\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{../../workshops/workshop_4/screenshots/06_storytelling_overview_saai.png}
+\includegraphics[width=\textwidth,height=0.76\textheight,keepaspectratio]{../assets/slide_story_composite.png}
 \end{column}
-\begin{column}{0.36\textwidth}
+\begin{column}{0.35\textwidth}
 \begin{itemize}
-    \item Answers \texttt{US-01}--\texttt{US-06} with zero jargon.
-    \item Dynamic briefing card + alert posture badges.
-    \item Global $M \ge 4.5$ map with tsunami rings.
-    \item Synchronized date, alert, and agency filters.
+    \item Answers \texttt{US-01}--\texttt{US-06} with zero technical jargon.
+    \item Dynamic executive briefing + responsible-use notice.
+    \item Global $M \ge 4.5$ epicenter map with USGS tsunami rings.
+    \item Synchronized date, alert, network \& cohort views.
 \end{itemize}
 \end{column}
 \end{columns}
@@ -342,7 +346,7 @@ SAAI is a retrospective monitoring aid --- it \textbf{does not predict} earthqua
 \begin{itemize}
     \item \textbf{29/29} offline \texttt{pytest} tests passing (100\%).
     \item Consecutive incremental runs insert \texttt{rows\_new = 0}.
-    \item Dockerized Airflow + Dash stack verified end-to-end.
+    \item Dockerized Airflow + Dash verified end-to-end.
 \end{itemize}
 \end{block}
 \end{column}
